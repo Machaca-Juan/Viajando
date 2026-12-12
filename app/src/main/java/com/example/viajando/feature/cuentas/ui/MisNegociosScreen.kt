@@ -9,6 +9,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.viajando.ui.components.ViajandoButton
+import com.example.viajando.ui.components.ViajandoButtonAcento
+import com.example.viajando.ui.components.ViajandoStatusChip
+import com.example.viajando.ui.components.ViajandoCard
+import com.example.viajando.ui.components.ViajandoPageTitle
+import com.example.viajando.ui.components.tipoTarjetaServicio
 import com.example.viajando.ui.theme.ViajandoEspacios
 import java.math.BigDecimal
 
@@ -26,20 +31,31 @@ fun MisNegociosScreen(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(ViajandoEspacios.pantalla),
-        verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.contenido)
+        modifier = Modifier.fillMaxSize(),
     ) {
-        TextButton(onClick = onVolver) { Text("Volver al perfil") }
-        Text("Mis negocios", style = MaterialTheme.typography.headlineSmall)
+        ViajandoPageTitle("Mis negocios")
+        Column(
+            modifier = Modifier.fillMaxSize().padding(ViajandoEspacios.pantalla),
+            verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.contenido)
+        ) {
+            TextButton(onClick = onVolver) { Text("Volver al perfil") }
+            Text(
+                "Administra tus fichas y revisa su estado de publicación.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
-        when (actual) {
+            when (actual) {
             EstadoMisNegocios.Cargando -> Text("Cargando tus negocios…")
             EstadoMisNegocios.SinPermiso -> Text("Tu cuenta no tiene acceso.")
             is EstadoMisNegocios.Error ->
                 Text(actual.mensaje, color = MaterialTheme.colorScheme.error)
 
             is EstadoMisNegocios.Lista -> {
-                ViajandoButton(texto = "Nuevo negocio", onClick = viewModel::nuevo)
+                ViajandoButton(
+                    texto = "Nuevo negocio",
+                    onClick = viewModel::nuevo,
+                    acento = ViajandoButtonAcento.TURQUESA,
+                )
 
                 if (actual.negocios.isEmpty()) {
                     Text("Todavía no tienes negocios. Crea el primero.")
@@ -48,17 +64,22 @@ fun MisNegociosScreen(
                         verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno)
                     ) {
                         items(actual.negocios, key = { it.id }) { negocio ->
-                            Card(modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(ViajandoEspacios.contenido)) {
-                                    Text(negocio.nombre, style = MaterialTheme.typography.titleMedium)
-                                    negocio.ubicacion?.let { Text(it) }
-                                    negocio.descripcion?.let { Text(it) }
-                                    negocio.precioCentimos?.let {
-                                        Text("Desde S/ ${BigDecimal.valueOf(it, 2).toPlainString()}")
-                                    }
-                                    TextButton(onClick = { viewModel.editar(negocio.id) }) {
-                                        Text("Editar")
-                                    }
+                            ViajandoCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                tipo = tipoTarjetaServicio(negocio.categoria),
+                            ) {
+                                Text(negocio.nombre, style = MaterialTheme.typography.titleMedium)
+                                Text("${negocio.categoria ?: "Negocio"} · ${negocio.zona}")
+                                Text(negocio.direccion)
+                                Text(negocio.descripcion)
+                                negocio.precioCentimos?.let {
+                                    Text("Desde S/ ${BigDecimal.valueOf(it, 2).toPlainString()}")
+                                }
+                                ViajandoStatusChip(
+                                    negocio.estado.lowercase().replaceFirstChar { it.uppercase() }
+                                )
+                                TextButton(onClick = { viewModel.editar(negocio.id) }) {
+                                    Text("Editar")
                                 }
                             }
                         }
@@ -67,6 +88,7 @@ fun MisNegociosScreen(
             }
 
             is EstadoMisNegocios.Formulario -> Unit
+            }
         }
     }
 }

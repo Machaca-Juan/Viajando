@@ -22,11 +22,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.viajando.feature.cuentas.model.Usuario
 import com.example.viajando.ui.components.ViajandoButton
+import com.example.viajando.ui.components.ViajandoCard
+import com.example.viajando.ui.components.ViajandoOutlinedFieldColors
 import com.example.viajando.ui.theme.ViajandoEspacios
 
 @Composable
-fun RegistroScreen(viewModel: RegistroViewModel) {
+fun RegistroScreen(
+    viewModel: RegistroViewModel,
+    onContinuar: (Usuario?) -> Unit
+) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
 
     Column(
@@ -37,88 +43,105 @@ fun RegistroScreen(viewModel: RegistroViewModel) {
             .padding(ViajandoEspacios.pantalla),
         verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.contenido)
     ) {
-        if (estado == EstadoRegistro.CuentaCreada) {
-            Text(
-                text = "Cuenta creada",
-                style = MaterialTheme.typography.headlineSmall
-            )
-            Text("Tu cuenta se guardó en este dispositivo.")
-
-            ViajandoButton(
-                texto = "Registrar otra cuenta",
-                onClick = { viewModel.iniciarOtroRegistro() },
-                modifier = Modifier.fillMaxWidth()
-            )
+        if (estado is EstadoRegistro.CuentaCreada) {
+            val creada = estado as EstadoRegistro.CuentaCreada
+            ViajandoCard(modifier = Modifier.fillMaxWidth()) {
+                Text("Cuenta creada", style = MaterialTheme.typography.headlineSmall)
+                Text("Tu cuenta ya está registrada en Viajando.")
+                Text(
+                    if (creada.usuarioAutenticado != null) {
+                        "Tu sesión ya está iniciada. Guarda el código y continúa a Explorar."
+                    } else {
+                        "No se pudo iniciar la sesión automáticamente. Guarda el código y luego inicia sesión."
+                    },
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    "Código de recuperación",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    creada.codigoRecuperacion,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text("Guárdalo en un lugar seguro y no lo compartas.")
+                ViajandoButton(
+                    texto = if (creada.usuarioAutenticado != null) {
+                        "Continuar a Explorar"
+                    } else {
+                        "Ir al inicio de sesión"
+                    },
+                    onClick = { onContinuar(creada.usuarioAutenticado) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         } else {
             var nombre by rememberSaveable { mutableStateOf("") }
             var correo by rememberSaveable { mutableStateOf("") }
             var contrasena by remember { mutableStateOf("") }
             var confirmacion by remember { mutableStateOf("") }
-
             val guardando = estado == EstadoRegistro.Guardando
 
-            Text(
-                text = "Crear cuenta",
-                style = MaterialTheme.typography.headlineSmall
-            )
-
-            OutlinedTextField(
-                value = nombre,
-                onValueChange = { nombre = it },
-                label = { Text("Nombre") },
-                singleLine = true,
-                enabled = !guardando,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            OutlinedTextField(
-                value = correo,
-                onValueChange = { correo = it },
-                label = { Text("Correo electrónico") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                singleLine = true,
-                enabled = !guardando,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            OutlinedTextField(
-                value = contrasena,
-                onValueChange = { contrasena = it },
-                label = { Text("Contraseña") },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                singleLine = true,
-                enabled = !guardando,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            OutlinedTextField(
-                value = confirmacion,
-                onValueChange = { confirmacion = it },
-                label = { Text("Confirmar contraseña") },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                singleLine = true,
-                enabled = !guardando,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            val error = estado as? EstadoRegistro.Error
-            if (error != null) {
+            ViajandoCard(modifier = Modifier.fillMaxWidth()) {
+                Text("Crear cuenta", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    text = error.mensaje,
-                    color = MaterialTheme.colorScheme.error
+                    "Crea tu cuenta para guardar tus viajes y administrar tu perfil.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = nombre,
+                    onValueChange = { nombre = it },
+                    label = { Text("Nombre") },
+                    singleLine = true,
+                    enabled = !guardando,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ViajandoOutlinedFieldColors(),
+                )
+                OutlinedTextField(
+                    value = correo,
+                    onValueChange = { correo = it },
+                    label = { Text("Correo electrónico") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    singleLine = true,
+                    enabled = !guardando,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ViajandoOutlinedFieldColors(),
+                )
+                OutlinedTextField(
+                    value = contrasena,
+                    onValueChange = { contrasena = it },
+                    label = { Text("Contraseña") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    singleLine = true,
+                    enabled = !guardando,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ViajandoOutlinedFieldColors(),
+                )
+                OutlinedTextField(
+                    value = confirmacion,
+                    onValueChange = { confirmacion = it },
+                    label = { Text("Confirmar contraseña") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    singleLine = true,
+                    enabled = !guardando,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ViajandoOutlinedFieldColors(),
+                )
+                val error = estado as? EstadoRegistro.Error
+                error?.let {
+                    Text(it.mensaje, color = MaterialTheme.colorScheme.error)
+                }
+                ViajandoButton(
+                    texto = if (guardando) "Guardando…" else "Crear cuenta",
+                    onClick = { viewModel.registrar(nombre, correo, contrasena, confirmacion) },
+                    enabled = !guardando,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
-
-            ViajandoButton(
-                texto = if (guardando) "Guardando…" else "Crear cuenta",
-                onClick = {
-                    viewModel.registrar(nombre, correo, contrasena, confirmacion)
-                },
-                enabled = !guardando,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     }
 }

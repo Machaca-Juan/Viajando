@@ -1,24 +1,30 @@
 package com.example.viajando.feature.cuentas.ui
 
-import android.database.sqlite.SQLiteConstraintException
-import android.database.sqlite.SQLiteException
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+
 import android.util.Patterns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.viajando.feature.cuentas.data.UsuarioRepository
+import com.example.viajando.feature.cuentas.model.Usuario
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.security.GeneralSecurityException
+import java.io.IOException
 
 sealed interface EstadoRegistro {
     object Inicial : EstadoRegistro
     object Guardando : EstadoRegistro
-    object CuentaCreada : EstadoRegistro
+    data class CuentaCreada(
+        val codigoRecuperacion: String,
+        val usuarioAutenticado: Usuario?
+    ) : EstadoRegistro
     data class Error(val mensaje: String) : EstadoRegistro
 }
 
-class RegistroViewModel(
+@HiltViewModel
+class RegistroViewModel @Inject constructor(
     private val repositorio: UsuarioRepository
 ) : ViewModel() {
 
@@ -41,7 +47,7 @@ class RegistroViewModel(
             nombre.isBlank() -> "Escribe tu nombre."
             !Patterns.EMAIL_ADDRESS.matcher(correo.trim()).matches() ->
                 "Ingresa un correo válido."
-            contrasena.isBlank() -> "Escribe una contraseña."
+            contrasena.length !in 10..128 -> "La contraseña debe tener entre 10 y 128 caracteres."
             contrasena != confirmacion -> "Las contraseñas no coinciden."
             else -> null
         }
@@ -55,14 +61,15 @@ class RegistroViewModel(
 
         viewModelScope.launch {
             _estado.value = try {
-                repositorio.registrar(nombre, correo, contrasena)
-                EstadoRegistro.CuentaCreada
-            } catch (e: SQLiteConstraintException) {
-                EstadoRegistro.Error("Ya existe una cuenta con ese correo.")
-            } catch (e: SQLiteException) {
-                EstadoRegistro.Error("No se pudo guardar la cuenta en este dispositivo.")
-            } catch (e: GeneralSecurityException) {
-                EstadoRegistro.Error("No se pudo procesar la contraseña. Inténtalo de nuevo.")
+                val resultado = repositorio.registrar(nombre, correo, contrasena)
+                EstadoRegistro.CuentaCreada(
+                    codigoRecuperacion = resultado.codigoRecuperacion,
+                    usuarioAutenticado = resultado.usuarioAutenticado
+                )
+            } catch (e: IOException) {
+                EstadoRegistro.Error(e.message ?: "No se pudo crear la cuenta. Inténtalo de nuevo.")
+            } catch (e: Exception) {
+                EstadoRegistro.Error("No se pudo crear la cuenta. Inténtalo de nuevo.")
             }
         }
     }

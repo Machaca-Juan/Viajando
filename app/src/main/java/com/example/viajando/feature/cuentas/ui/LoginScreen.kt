@@ -1,20 +1,49 @@
 package com.example.viajando.feature.cuentas.ui
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.viajando.ui.components.ViajandoButton
+import com.example.viajando.ui.components.ViajandoCard
+import com.example.viajando.ui.components.ViajandoField
+import com.example.viajando.ui.components.ViajandoOutlinedFieldColors
+import com.example.viajando.ui.components.ViajandoPageTitle
+import com.example.viajando.ui.components.ViajandoThemeButton
+import com.example.viajando.ui.theme.ModoApariencia
 import com.example.viajando.ui.theme.ViajandoEspacios
 
 @Composable
@@ -23,84 +52,132 @@ fun LoginScreen(
     onCrearCuenta: () -> Unit,
     onAdministrarUsuarios: () -> Unit,
     onCambiarModoNegocio: () -> Unit,
-    modoNegocio: Boolean = false
+    solicitudResponsable: SolicitudResponsableViewModel,
+    recuperarCuenta: RecuperarCuentaViewModel,
+    modoNegocio: Boolean = false,
+    modoApariencia: ModoApariencia,
+    onCambiarApariencia: (ModoApariencia) -> Unit,
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
+    var mostrandoRecuperacion by rememberSaveable { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(ViajandoEspacios.pantalla),
-        verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.contenido)
-    ) {
-        if (estado == EstadoLogin.Restaurando || estado == EstadoLogin.Cerrando) {
-            Text(
-                if (estado == EstadoLogin.Restaurando) {
-                    "Recuperando sesión…"
-                } else {
-                    "Cerrando sesión…"
-                }
-            )
-            return@Column
+    val sesion = estado as? EstadoLogin.Autenticado
+    if (sesion != null) {
+        LaunchedEffect(sesion.usuario.id) { solicitudResponsable.cargar() }
+        PerfilScreen(
+            sesion = sesion,
+            onGuardarNombre = viewModel::guardarNombre,
+            onCerrarSesion = viewModel::cerrarSesion,
+            onAdministrarUsuarios = onAdministrarUsuarios,
+            onCambiarModoNegocio = onCambiarModoNegocio,
+            solicitudResponsable = solicitudResponsable,
+            modoNegocio = modoNegocio,
+            modoApariencia = modoApariencia,
+            onCambiarApariencia = onCambiarApariencia,
+        )
+        return
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        ViajandoPageTitle("Viajando", icono = Icons.Outlined.Explore) {
+            ViajandoThemeButton(modoApariencia, onCambiarApariencia)
         }
 
-        val sesion = estado as? EstadoLogin.Autenticado
-
-        if (sesion != null) {
-            PerfilScreen(
-                sesion = sesion,
-                onGuardarNombre = viewModel::guardarNombre,
-                onCerrarSesion = viewModel::cerrarSesion,
-                onAdministrarUsuarios = onAdministrarUsuarios,
-                onCambiarModoNegocio = onCambiarModoNegocio,
-                modoNegocio = modoNegocio
+        when {
+            estado == EstadoLogin.Restaurando || estado == EstadoLogin.Cerrando -> Text(
+                text = if (estado == EstadoLogin.Restaurando) "Recuperando sesión…" else "Cerrando sesión…",
+                modifier = Modifier.padding(ViajandoEspacios.pantalla),
             )
-        } else {
-            var correo by rememberSaveable { mutableStateOf("") }
-            var contrasena by remember { mutableStateOf("") }
-            val verificando = estado == EstadoLogin.Verificando
+            mostrandoRecuperacion -> RecuperarCuentaScreen(
+                viewModel = recuperarCuenta,
+                onVolver = {
+                    mostrandoRecuperacion = false
+                    recuperarCuenta.reiniciar()
+                },
+            )
+            else -> FormularioAcceso(
+                estado = estado,
+                onIngresar = viewModel::ingresar,
+                onCrearCuenta = onCrearCuenta,
+                onRecuperar = {
+                    recuperarCuenta.reiniciar()
+                    mostrandoRecuperacion = true
+                },
+            )
+        }
+    }
+}
 
+@Composable
+private fun FormularioAcceso(
+    estado: EstadoLogin,
+    onIngresar: (String, String) -> Unit,
+    onCrearCuenta: () -> Unit,
+    onRecuperar: () -> Unit,
+) {
+    var correo by rememberSaveable { mutableStateOf("") }
+    var contrasena by remember { mutableStateOf("") }
+    var mostrarContrasena by remember { mutableStateOf(false) }
+    val verificando = estado == EstadoLogin.Verificando
+
+    Column(
+        modifier = Modifier.fillMaxWidth().imePadding()
+            .verticalScroll(rememberScrollState()).padding(ViajandoEspacios.pantalla),
+        verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.contenido),
+    ) {
+        ViajandoCard(contentPadding = PaddingValues(ViajandoEspacios.seccion)) {
             Text(
-                text = "Iniciar sesión",
-                style = MaterialTheme.typography.headlineSmall
+                "Iniciar sesión",
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.semantics { heading() },
             )
-
-            OutlinedTextField(
+            ViajandoField(
                 value = correo,
                 onValueChange = { correo = it },
-                label = { Text("Correo electrónico") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                singleLine = true,
+                label = "Correo electrónico",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                 enabled = !verificando,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
-
             OutlinedTextField(
                 value = contrasena,
                 onValueChange = { contrasena = it },
                 label = { Text("Contraseña") },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                visualTransformation = if (mostrarContrasena) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { mostrarContrasena = !mostrarContrasena }, enabled = !verificando) {
+                        Icon(
+                            imageVector = if (mostrarContrasena) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                            contentDescription = if (mostrarContrasena) "Ocultar contraseña" else "Mostrar contraseña",
+                        )
+                    }
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = {
+                    if (!verificando) onIngresar(correo, contrasena)
+                }),
                 singleLine = true,
                 enabled = !verificando,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                colors = ViajandoOutlinedFieldColors(),
             )
 
-            val error = estado as? EstadoLogin.Error
-            if (error != null) {
-                Text(error.mensaje, color = MaterialTheme.colorScheme.error)
+            (estado as? EstadoLogin.Error)?.let {
+                Text(it.mensaje, color = MaterialTheme.colorScheme.error)
             }
 
             ViajandoButton(
-                texto = if (verificando) "Verificando…" else "Iniciar sesión",
-                onClick = { viewModel.ingresar(correo, contrasena) },
+                texto = if (verificando) "Conectando…" else "Iniciar sesión",
+                onClick = { onIngresar(correo, contrasena) },
                 enabled = !verificando,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
-
-            TextButton(onClick = onCrearCuenta, enabled = !verificando) {
+            TextButton(onClick = onRecuperar, enabled = !verificando, modifier = Modifier.fillMaxWidth()) {
+                Text("Olvidé mi contraseña")
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            TextButton(onClick = onCrearCuenta, enabled = !verificando, modifier = Modifier.fillMaxWidth()) {
                 Text("Crear una cuenta")
             }
         }

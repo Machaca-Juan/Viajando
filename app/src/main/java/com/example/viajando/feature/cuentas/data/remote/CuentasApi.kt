@@ -1,0 +1,156 @@
+package com.example.viajando.feature.cuentas.data.remote
+
+import com.example.viajando.BuildConfig
+import com.example.viajando.feature.cuentas.data.remote.dto.InicioSesionRequest
+import com.example.viajando.feature.cuentas.data.remote.dto.InicioSesionResponse
+import com.example.viajando.feature.cuentas.data.remote.dto.PerfilResponse
+import com.example.viajando.feature.cuentas.data.remote.dto.ActualizarPerfilRequest
+import com.example.viajando.feature.cuentas.data.remote.dto.CrearCuentaRequest
+import com.example.viajando.feature.cuentas.data.remote.dto.CrearCuentaResponse
+import com.example.viajando.feature.cuentas.data.remote.dto.UsuarioAdminResponse
+import com.example.viajando.feature.cuentas.data.remote.dto.ActualizarRolResponse
+import com.example.viajando.feature.cuentas.data.remote.dto.CategoriaResponse
+import com.example.viajando.feature.cuentas.data.remote.dto.NegocioRequest
+import com.example.viajando.feature.cuentas.data.remote.dto.NegocioResponse
+import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudResponsableRequest
+import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudResponsableResponse
+import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudResponse
+import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudAdminResponse
+import com.example.viajando.feature.cuentas.data.remote.dto.ResolverSolicitudRequest
+import com.example.viajando.feature.cuentas.data.remote.dto.RecuperarCuentaRequest
+import com.example.viajando.feature.cuentas.data.remote.dto.RecuperarCuentaResponse
+import com.example.viajando.feature.cuentas.data.remote.dto.PublicacionLugarRequest
+import retrofit2.http.Query
+import retrofit2.http.PUT
+import okhttp3.OkHttpClient
+import retrofit2.Response
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.Header
+import retrofit2.http.PATCH
+import retrofit2.http.POST
+import retrofit2.http.Path
+import java.util.concurrent.TimeUnit
+
+interface CuentasApi {
+    @POST("auth/registro")
+    suspend fun registrar(
+        @Body solicitud: CrearCuentaRequest
+    ): Response<CrearCuentaResponse>
+
+    @POST("auth/recuperar")
+    suspend fun recuperarCuenta(
+        @Body solicitud: RecuperarCuentaRequest
+    ): Response<RecuperarCuentaResponse>
+
+    @POST("auth/login")
+    suspend fun iniciarSesion(
+        @Body solicitud: InicioSesionRequest
+    ): Response<InicioSesionResponse>
+
+    @GET("me")
+    suspend fun obtenerPerfil(
+        @Header("Authorization") autorizacion: String
+    ): Response<PerfilResponse>
+
+    @PATCH("me")
+    suspend fun actualizarPerfil(
+        @Header("Authorization") autorizacion: String,
+        @Body solicitud: ActualizarPerfilRequest
+    ): Response<PerfilResponse>
+
+    @POST("auth/logout")
+    suspend fun cerrarSesion(
+        @Header("Authorization") autorizacion: String
+    ): Response<Unit>
+
+    @GET("admin/usuarios")
+    suspend fun listarUsuariosAdministrador(
+        @Header("Authorization") autorizacion: String
+    ): Response<List<UsuarioAdminResponse>>
+
+    @PATCH("admin/usuarios/{id}/rol")
+    suspend fun actualizarRol(
+        @Header("Authorization") autorizacion: String,
+        @Path("id") id: Long,
+        @Body solicitud: ActualizarRolRequest
+    ): Response<ActualizarRolResponse>
+
+    @GET("categorias")
+    suspend fun listarCategorias(): Response<List<CategoriaResponse>>
+
+    @GET("me/negocios")
+    suspend fun listarMisNegocios(
+        @Header("Authorization") autorizacion: String
+    ): Response<List<NegocioResponse>>
+
+    @POST("me/negocios")
+    suspend fun crearNegocio(
+        @Header("Authorization") autorizacion: String,
+        @Body solicitud: NegocioRequest
+    ): Response<NegocioResponse>
+
+    @PUT("me/negocios/{id}")
+    suspend fun actualizarNegocio(
+        @Header("Authorization") autorizacion: String,
+        @Path("id") id: Long,
+        @Body solicitud: NegocioRequest
+    ): Response<NegocioResponse>
+
+    @POST("me/solicitudes")
+    suspend fun solicitarRolResponsable(
+        @Header("Authorization") autorizacion: String,
+        @Body solicitud: SolicitudResponsableRequest
+    ): Response<SolicitudResponsableResponse>
+
+    @GET("me/solicitudes")
+    suspend fun listarMisSolicitudes(
+        @Header("Authorization") autorizacion: String
+    ): Response<List<SolicitudResponse>>
+
+    @GET("admin/solicitudes")
+    suspend fun listarSolicitudesAdministrador(
+        @Header("Authorization") autorizacion: String
+    ): Response<List<SolicitudAdminResponse>>
+
+    @GET("admin/lugares")
+    suspend fun listarFichasPendientes(
+        @Header("Authorization") autorizacion: String,
+        @Query("estado") estado: String = "PENDIENTE"
+    ): Response<List<NegocioResponse>>
+
+    @PATCH("admin/lugares/{id}/publicacion")
+    suspend fun actualizarPublicacionLugar(
+        @Header("Authorization") autorizacion: String,
+        @Path("id") id: Long,
+        @Body solicitud: PublicacionLugarRequest
+    ): Response<SolicitudResponsableResponse>
+
+    @PATCH("admin/solicitudes/{id}")
+    suspend fun resolverSolicitud(
+        @Header("Authorization") autorizacion: String,
+        @Path("id") id: Long,
+        @Body solicitud: ResolverSolicitudRequest
+    ): Response<SolicitudResponsableResponse>
+}
+
+data class ActualizarRolRequest(val rol: String)
+
+object CuentasApiProvider {
+    val api: CuentasApi by lazy {
+        val cliente = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .writeTimeout(20, TimeUnit.SECONDS)
+            .build()
+
+        Retrofit.Builder()
+            .baseUrl(BuildConfig.API_BASE_URL)
+            .client(cliente)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(CuentasApi::class.java)
+    }
+}
