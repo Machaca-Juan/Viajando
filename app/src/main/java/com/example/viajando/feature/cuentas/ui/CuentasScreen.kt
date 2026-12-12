@@ -17,7 +17,9 @@ import com.example.viajando.feature.cuentas.data.local.SesionLocal
 fun CuentasScreen(
     login: LoginViewModel,
     repositorio: UsuarioRepository,
-    onAdministrarUsuarios: () -> Unit
+    onAdministrarUsuarios: () -> Unit,
+    onCambiarModoNegocio: () -> Unit,
+    modoNegocio: Boolean = false
 ) {
         val registro = viewModel<RegistroViewModel> {
             RegistroViewModel(repositorio)
@@ -48,7 +50,9 @@ fun CuentasScreen(
                 registro.iniciarOtroRegistro()
                 mostrarRegistro = true
             },
-            onAdministrarUsuarios = onAdministrarUsuarios
+            onAdministrarUsuarios = onAdministrarUsuarios,
+            onCambiarModoNegocio = onCambiarModoNegocio,
+            modoNegocio = modoNegocio
         )
     }
 }

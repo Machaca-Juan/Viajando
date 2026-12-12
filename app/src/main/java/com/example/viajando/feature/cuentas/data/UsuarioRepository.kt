@@ -7,13 +7,54 @@ import com.example.viajando.feature.cuentas.data.local.SesionLocal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import com.example.viajando.feature.cuentas.data.local.NegocioDao
+import com.example.viajando.feature.cuentas.data.local.NegocioEntity
 
 
 class UsuarioRepository(
     private val usuarioDao: UsuarioDao,
-    private val sesionLocal: SesionLocal
+    private val sesionLocal: SesionLocal,
+    private val negocioDao: NegocioDao
 ) {
 
+    suspend fun listarMisNegocios(): List<NegocioEntity> {
+        val usuarioActivoId = sesionLocal.leerUsuarioId() ?: return emptyList()
+        return negocioDao.listarMisNegocios(usuarioActivoId)
+    }
+
+    suspend fun guardarNegocio(
+        negocioId: Long?,
+        nombre: String,
+        ubicacion: String,
+        descripcion: String,
+        precioCentimos: Long?
+    ): Boolean {
+        val usuarioId = sesionLocal.leerUsuarioId() ?: return false
+        val nombreLimpio = nombre.trim()
+        require(nombreLimpio.isNotEmpty()) { "Escribe el nombre del negocio." }
+        require(precioCentimos == null || precioCentimos >= 0) {
+            "El precio debe ser cero o mayor."
+        }
+
+        val lugar = ubicacion.trim().ifEmpty { null }
+        val detalle = descripcion.trim().ifEmpty { null }
+
+        if (negocioId == null) {
+            return negocioDao.crearComoResponsable(
+                NegocioEntity(
+                    nombre = nombreLimpio,
+                    responsableId = usuarioId,
+                    ubicacion = lugar,
+                    descripcion = detalle,
+                    precioCentimos = precioCentimos
+                )
+            )
+        }
+
+        return negocioDao.editarPropio(
+            negocioId, usuarioId, nombreLimpio, lugar, detalle, precioCentimos
+        ) == 1
+    }
     suspend fun registrar(
         nombre: String,
         correo: String,

@@ -30,13 +30,28 @@ import com.example.viajando.feature.cuentas.model.Rol
 import com.example.viajando.feature.cuentas.ui.AdministracionUsuariosScreen
 import com.example.viajando.feature.cuentas.ui.AdministracionUsuariosViewModel
 import com.example.viajando.feature.cuentas.ui.EstadoAdministracionUsuarios
+import com.example.viajando.feature.cuentas.ui.EstadoMisNegocios
+import com.example.viajando.feature.cuentas.ui.MisNegociosScreen
+import com.example.viajando.feature.cuentas.ui.MisNegociosViewModel
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.navigationBarsPadding
 
 private const val LOGIN_DESDE_VIAJE = "viaje/login"
 private const val ADMIN_USUARIOS = "cuentas/usuarios"
-private val pestanas = listOf(
+
+private const val MIS_NEGOCIOS = "cuentas/mis-negocios"
+private const val CUENTA_NEGOCIO = "negocio/cuenta"
+
+private val pestanasViajero = listOf(
     "explorar" to "Explorar",
     "viaje" to "Viaje",
     "cuentas" to "Cuentas",
+)
+
+private val pestanasNegocio = listOf(
+    MIS_NEGOCIOS to "Mis negocios",
+    CUENTA_NEGOCIO to "Cuenta",
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -47,9 +62,12 @@ fun AppNavHost() {
     val contexto = LocalContext.current.applicationContext
 
     val repositorioCuentas = remember(contexto) {
+        val baseDeDatos = CuentasDatabase.obtener(contexto)
+
         UsuarioRepository(
-            usuarioDao = CuentasDatabase.obtener(contexto).usuarioDao(),
-            sesionLocal = SesionLocal(contexto)
+            usuarioDao = baseDeDatos.usuarioDao(),
+            sesionLocal = SesionLocal(contexto),
+            negocioDao = baseDeDatos.negocioDao()
         )
     }
 
@@ -70,8 +88,52 @@ fun AppNavHost() {
         }
     }
 
+    fun abrirMisNegocios() {
+        val sesion = login.estado.value as? EstadoLogin.Autenticado
+        if (sesion?.usuario?.rol == Rol.RESPONSABLE_NEGOCIO &&
+            navController.currentDestination?.route == "cuentas"
+        ) {
+            navController.navigate(MIS_NEGOCIOS) {
+                launchSingleTop = true
+            }
+        }
+    }
+
+    fun abrirCuentaNegocio() {
+        val sesion = login.estado.value as? EstadoLogin.Autenticado
+        if (sesion?.usuario?.rol == Rol.RESPONSABLE_NEGOCIO &&
+            navController.currentDestination?.route == MIS_NEGOCIOS
+        ) {
+            navController.navigate(CUENTA_NEGOCIO) {
+                launchSingleTop = true
+            }
+        }
+    }
+
+    fun volverAlModoViajero() {
+        if (!navController.popBackStack("cuentas", inclusive = false)) {
+            navController.navigate("cuentas") {
+                popUpTo("explorar") { inclusive = false }
+                launchSingleTop = true
+            }
+        }
+    }
+
     val destinoActual by navController.currentBackStackEntryAsState()
     val rutaActual = destinoActual?.destination?.route ?: "explorar"
+    val enModoNegocio = rutaActual == MIS_NEGOCIOS || rutaActual == CUENTA_NEGOCIO
+    val usuarioActual = (estadoLogin as? EstadoLogin.Autenticado)?.usuario
+    val esResponsable = usuarioActual?.rol == Rol.RESPONSABLE_NEGOCIO
+    val cambiandoSesion = estadoLogin == EstadoLogin.Restaurando ||
+        estadoLogin == EstadoLogin.Cerrando
+
+    LaunchedEffect(enModoNegocio, esResponsable, cambiandoSesion) {
+        if (enModoNegocio && !esResponsable && !cambiandoSesion) {
+            volverAlModoViajero()
+        }
+    }
+
+    val pestanas = if (enModoNegocio) pestanasNegocio else pestanasViajero
     val pestanaActual = when (rutaActual) {
         LOGIN_DESDE_VIAJE, ADMIN_USUARIOS -> "cuentas"
         else -> rutaActual
@@ -79,28 +141,40 @@ fun AppNavHost() {
     val indiceActual = pestanas.indexOfFirst { it.first == pestanaActual }.coerceAtLeast(0)
 
     Scaffold(
-        topBar = {
-            PrimaryTabRow(selectedTabIndex = indiceActual) {
-                pestanas.forEach { (ruta, titulo) ->
-                    Tab(
-                        selected = ruta == pestanaActual,
-                        text = { Text(titulo) },
-                        onClick = {
-                            if (ruta != pestanaActual) {
-                                if (rutaActual == LOGIN_DESDE_VIAJE || rutaActual == ADMIN_USUARIOS) {
-                                    navController.popBackStack()
-                                }
+        bottomBar = {
+            if (!enModoNegocio || esResponsable) {
+                PrimaryTabRow(
+                    selectedTabIndex = indiceActual,
+                    modifier = Modifier.navigationBarsPadding()
+                ) {
+                    pestanas.forEach { (ruta, titulo) ->
+                        Tab(
+                            selected = ruta == pestanaActual,
+                            text = { Text(titulo) },
+                            onClick = {
+                                when {
+                                    ruta == pestanaActual -> Unit
+                                    enModoNegocio && ruta == CUENTA_NEGOCIO -> abrirCuentaNegocio()
+                                    enModoNegocio -> {
+                                        navController.popBackStack(MIS_NEGOCIOS, inclusive = false)
+                                    }
+                                    else -> {
+                                        if (rutaActual != pestanaActual) {
+                                            navController.popBackStack()
+                                        }
 
-                                if (navController.currentDestination?.route != ruta) {
-                                    navController.navigate(ruta) {
-                                        popUpTo("explorar") { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
+                                        if (navController.currentDestination?.route != ruta) {
+                                            navController.navigate(ruta) {
+                                                popUpTo("explorar") { saveState = true }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        }
                                     }
                                 }
                             }
-                        }
-                    )
+                        )
+                    }
                 }
             }
         },
@@ -151,7 +225,8 @@ fun AppNavHost() {
                     CuentasScreen(
                         login = login,
                         repositorio = repositorioCuentas,
-                        onAdministrarUsuarios = { abrirAdministracion() }
+                        onAdministrarUsuarios = { abrirAdministracion() },
+                        onCambiarModoNegocio = { abrirMisNegocios() }
                     )
                 }
             }
@@ -160,7 +235,8 @@ fun AppNavHost() {
                 CuentasScreen(
                     login = login,
                     repositorio = repositorioCuentas,
-                    onAdministrarUsuarios = { abrirAdministracion() }
+                    onAdministrarUsuarios = { abrirAdministracion() },
+                    onCambiarModoNegocio = { abrirMisNegocios() }
                 )
             }
 
@@ -192,6 +268,48 @@ fun AppNavHost() {
                     estado = estadoPantalla,
                     onVolver = { navController.popBackStack() }
                 )
+            }
+
+            composable(CUENTA_NEGOCIO) {
+                if (esResponsable || cambiandoSesion) {
+                    CuentasScreen(
+                        login = login,
+                        repositorio = repositorioCuentas,
+                        onAdministrarUsuarios = { abrirAdministracion() },
+                        onCambiarModoNegocio = { volverAlModoViajero() },
+                        modoNegocio = true
+                    )
+                }
+            }
+
+            composable(MIS_NEGOCIOS) {
+                val sesion = estadoLogin as? EstadoLogin.Autenticado
+
+                when {
+                    estadoLogin == EstadoLogin.Restaurando -> Text("Recuperando sesión…")
+
+                    sesion == null || sesion.usuario.rol != Rol.RESPONSABLE_NEGOCIO -> {
+                        Column {
+                            Text("Tu cuenta no tiene permiso para gestionar negocios.")
+                            TextButton(onClick = { navController.popBackStack() }) {
+                                Text("Volver")
+                            }
+                        }
+                    }
+
+                    else -> {
+                        val negociosViewModel = viewModel<MisNegociosViewModel>(
+                            key = "mis-negocios-${sesion.usuario.id}"
+                        ) {
+                            MisNegociosViewModel(repositorioCuentas)
+                        }
+
+                        MisNegociosScreen(
+                            viewModel = negociosViewModel,
+                            onVolver = { abrirCuentaNegocio() }
+                        )
+                    }
+                }
             }
         }
     }

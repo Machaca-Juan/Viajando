@@ -21,7 +21,9 @@ fun PerfilScreen(
     sesion: EstadoLogin.Autenticado,
     onGuardarNombre: (String) -> Unit,
     onCerrarSesion: () -> Unit,
-    onAdministrarUsuarios: () -> Unit
+    onAdministrarUsuarios: () -> Unit,
+    onCambiarModoNegocio: () -> Unit,
+    modoNegocio: Boolean = false
 ) {
     val usuario = sesion.usuario
 
@@ -82,6 +84,19 @@ fun PerfilScreen(
             enabled = hayCambios && !nombreVacio && !sesion.guardandoNombre,
             modifier = Modifier.fillMaxWidth()
         )
+
+        if (usuario.rol == Rol.RESPONSABLE_NEGOCIO) {
+            ViajandoButton(
+                texto = if (modoNegocio) {
+                    "Volver al modo viajero"
+                } else {
+                    "Gestionar mis negocios"
+                },
+                onClick = onCambiarModoNegocio,
+                enabled = !sesion.guardandoNombre,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
         if (usuario.rol == Rol.ADMINISTRADOR) {
             ViajandoButton(

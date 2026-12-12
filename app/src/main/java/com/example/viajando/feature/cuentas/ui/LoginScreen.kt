@@ -21,7 +21,9 @@ import com.example.viajando.ui.theme.ViajandoEspacios
 fun LoginScreen(
     viewModel: LoginViewModel,
     onCrearCuenta: () -> Unit,
-    onAdministrarUsuarios: () -> Unit
+    onAdministrarUsuarios: () -> Unit,
+    onCambiarModoNegocio: () -> Unit,
+    modoNegocio: Boolean = false
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
 
@@ -51,7 +53,9 @@ fun LoginScreen(
                 sesion = sesion,
                 onGuardarNombre = viewModel::guardarNombre,
                 onCerrarSesion = viewModel::cerrarSesion,
-                onAdministrarUsuarios = onAdministrarUsuarios
+                onAdministrarUsuarios = onAdministrarUsuarios,
+                onCambiarModoNegocio = onCambiarModoNegocio,
+                modoNegocio = modoNegocio
             )
         } else {
             var correo by rememberSaveable { mutableStateOf("") }
