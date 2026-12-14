@@ -8,20 +8,21 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.viajando.feature.cuentas.data.UsuarioRepository
-import com.example.viajando.feature.cuentas.data.local.CuentasDatabase
-import com.example.viajando.feature.cuentas.data.local.SesionLocal
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.example.viajando.ui.theme.ModoApariencia
 
 @Composable
 fun CuentasScreen(
     login: LoginViewModel,
-    repositorio: UsuarioRepository,
-    onAdministrarUsuarios: () -> Unit
+    onAdministrarUsuarios: () -> Unit,
+    onCambiarModoNegocio: () -> Unit,
+    modoNegocio: Boolean = false,
+    modoApariencia: ModoApariencia,
+    onCambiarApariencia: (ModoApariencia) -> Unit
 ) {
-        val registro = viewModel<RegistroViewModel> {
-            RegistroViewModel(repositorio)
-        }
+    val registro = hiltViewModel<RegistroViewModel>()
+    val solicitudResponsable = hiltViewModel<SolicitudResponsableViewModel>()
+    val recuperarCuenta = hiltViewModel<RecuperarCuentaViewModel>()
     var mostrarRegistro by rememberSaveable { mutableStateOf(false) }
 
     if (mostrarRegistro) {
@@ -39,7 +40,13 @@ fun CuentasScreen(
             ) {
                 Text("Volver al inicio de sesión")
             }
-            RegistroScreen(viewModel = registro)
+            RegistroScreen(
+                viewModel = registro,
+                onContinuar = { usuario ->
+                    if (usuario != null) login.establecerSesionTrasRegistro(usuario)
+                    mostrarRegistro = false
+                }
+            )
         }
     } else {
         LoginScreen(
@@ -48,7 +55,13 @@ fun CuentasScreen(
                 registro.iniciarOtroRegistro()
                 mostrarRegistro = true
             },
-            onAdministrarUsuarios = onAdministrarUsuarios
+            onAdministrarUsuarios = onAdministrarUsuarios,
+            onCambiarModoNegocio = onCambiarModoNegocio,
+            solicitudResponsable = solicitudResponsable,
+            recuperarCuenta = recuperarCuenta,
+            modoNegocio = modoNegocio,
+            modoApariencia = modoApariencia,
+            onCambiarApariencia = onCambiarApariencia
         )
     }
 }

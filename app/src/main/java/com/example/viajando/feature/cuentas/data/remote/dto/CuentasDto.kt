@@ -1,0 +1,116 @@
+package com.example.viajando.feature.cuentas.data.remote.dto
+
+data class InicioSesionRequest(
+    val correo: String,
+    val contrasena: String
+)
+
+data class InicioSesionResponse(
+    val token: String,
+    val expiresIn: Long,
+    val usuario: PerfilResponse
+)
+
+data class PerfilResponse(
+    val id: Long,
+    val nombre: String,
+    val correo: String,
+    val rol: String
+)
+
+data class ActualizarPerfilRequest(
+    val nombre: String
+)
+
+data class CrearCuentaRequest(
+    val nombre: String,
+    val correo: String,
+    val contrasena: String
+)
+
+data class CrearCuentaResponse(
+    val id: Long,
+    val nombre: String,
+    val correo: String,
+    val rol: String,
+    val codigoRecuperacion: String
+)
+
+data class UsuarioAdminResponse(
+    val id: Long,
+    val nombre: String,
+    val correo: String,
+    val rol: String
+)
+
+data class ActualizarRolResponse(val id: Long, val rol: String)
+
+data class CategoriaResponse(val id: Long, val nombre: String)
+
+data class NegocioRequest(
+    val nombre: String,
+    val categoriaId: Long,
+    val descripcion: String,
+    val direccion: String,
+    val zona: String,
+    val latitud: Double,
+    val longitud: Double,
+    val precioCentimos: Long?,
+    val unidadPrecio: String?,
+    val horario: String,
+    val contacto: String,
+    val fotoUrl: String? = null
+)
+
+data class NegocioResponse(
+    val id: Long,
+    val nombre: String,
+    val categoriaId: Long,
+    val descripcion: String,
+    val direccion: String,
+    val zona: String,
+    val latitud: Double,
+    val longitud: Double,
+    val precioCentimos: Long?,
+    val unidadPrecio: String?,
+    val horario: String?,
+    val contacto: String?,
+    val fotoUrl: String?,
+    val estado: String,
+    val categoria: String?
+)
+
+data class SolicitudResponsableRequest(val motivo: String)
+data class SolicitudResponsableResponse(val id: Long, val estado: String)
+data class SolicitudResponse(
+    val id: Long,
+    val motivo: String,
+    val estado: String,
+    val creado: String?
+)
+
+data class SolicitudAdminResponse(
+    val id: Long,
+    val usuarioId: Long,
+    val motivo: String,
+    val estado: String,
+    val creado: String?,
+    val nombre: String,
+    val correo: String
+)
+
+data class ResolverSolicitudRequest(val estado: String)
+
+data class PublicacionLugarRequest(val estado: String)
+
+data class RecuperarCuentaRequest(
+    val correo: String,
+    val codigo: String,
+    val nuevaContrasena: String
+)
+
+data class RecuperarCuentaResponse(val codigoRecuperacion: String)
+
+data class ErrorApiResponse(
+    val error: String? = null
+)

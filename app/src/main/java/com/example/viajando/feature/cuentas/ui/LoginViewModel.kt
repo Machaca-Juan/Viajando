@@ -1,6 +1,10 @@
 package com.example.viajando.feature.cuentas.ui
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+
 import android.database.sqlite.SQLiteException
+import android.util.Patterns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.viajando.feature.cuentas.data.UsuarioRepository
@@ -24,7 +28,8 @@ sealed interface EstadoLogin {
     ) : EstadoLogin
 }
 
-class LoginViewModel(
+@HiltViewModel
+class LoginViewModel @Inject constructor(
     private val repositorio: UsuarioRepository
 ) : ViewModel() {
 
@@ -44,16 +49,30 @@ class LoginViewModel(
                 EstadoLogin.Error("No se pudo leer la sesión guardada.")
             } catch (e: SQLiteException) {
                 EstadoLogin.Error("No se pudo consultar la cuenta guardada.")
+            } catch (e: GeneralSecurityException) {
+                EstadoLogin.Error("No se pudo recuperar la sesión segura. Inicia sesión de nuevo.")
             }
         }
+    }
+
+    fun establecerSesionTrasRegistro(usuario: Usuario) {
+        _estado.value = EstadoLogin.Autenticado(usuario)
     }
 
     fun ingresar(correo: String, contrasena: String) {
         val actual = _estado.value
         if (actual != EstadoLogin.Inicial && actual !is EstadoLogin.Error) return
 
-        if (correo.isBlank() || contrasena.isBlank()) {
-            _estado.value = EstadoLogin.Error("Ingresa tu correo y contraseña.")
+        val correoLimpio = correo.trim()
+        val errorValidacion = when {
+            !Patterns.EMAIL_ADDRESS.matcher(correoLimpio).matches() ->
+                "Ingresa un correo electrónico válido."
+            contrasena.length < 10 -> "La contraseña debe tener al menos 10 caracteres."
+            contrasena.length > 128 -> "La contraseña no puede superar 128 caracteres."
+            else -> null
+        }
+        if (errorValidacion != null) {
+            _estado.value = EstadoLogin.Error(errorValidacion)
             return
         }
 
@@ -61,14 +80,17 @@ class LoginViewModel(
 
         viewModelScope.launch {
             _estado.value = try {
-                val usuario = repositorio.iniciarSesion(correo, contrasena)
+                val usuario = repositorio.iniciarSesion(correoLimpio, contrasena)
                 if (usuario != null) {
                     EstadoLogin.Autenticado(usuario)
                 } else {
                     EstadoLogin.Error("Correo o contraseña incorrectos.")
                 }
             } catch (e: IOException) {
-                EstadoLogin.Error("No se pudo guardar la sesión. Inténtalo otra vez.")
+                EstadoLogin.Error(
+                    e.message?.takeIf { it.isNotBlank() }
+                        ?: "No se pudo conectar con Viajando. Revisa tu conexión e inténtalo otra vez."
+                )
             } catch (e: SQLiteException) {
                 EstadoLogin.Error("No se pudo consultar la cuenta en este dispositivo.")
             } catch (e: GeneralSecurityException) {
@@ -107,7 +129,10 @@ class LoginViewModel(
             } catch (e: SQLiteException) {
                 actual.copy(aviso = "No se pudo guardar el nombre. Inténtalo otra vez.")
             } catch (e: IOException) {
-                actual.copy(aviso = "No se pudo leer la sesión. Inténtalo otra vez.")
+                actual.copy(
+                    aviso = e.message?.takeIf { it.isNotBlank() }
+                        ?: "No se pudo conectar con Viajando. Revisa tu conexión e inténtalo otra vez."
+                )
             }
         }
     }

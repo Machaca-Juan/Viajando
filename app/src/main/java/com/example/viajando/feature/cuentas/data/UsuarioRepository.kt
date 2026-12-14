@@ -1,91 +1,288 @@
 package com.example.viajando.feature.cuentas.data
 
-import com.example.viajando.feature.cuentas.data.local.UsuarioDao
-import com.example.viajando.feature.cuentas.data.local.UsuarioEntity
 import com.example.viajando.feature.cuentas.model.Usuario
+import com.example.viajando.feature.cuentas.model.Rol
 import com.example.viajando.feature.cuentas.data.local.SesionLocal
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.util.Locale
+import com.example.viajando.feature.cuentas.data.remote.CuentasApi
+import com.example.viajando.feature.cuentas.data.remote.dto.ActualizarPerfilRequest
+import com.example.viajando.feature.cuentas.data.remote.dto.ErrorApiResponse
+import com.example.viajando.feature.cuentas.data.remote.dto.InicioSesionRequest
+import com.example.viajando.feature.cuentas.data.remote.dto.PerfilResponse
+import com.example.viajando.feature.cuentas.data.remote.dto.CrearCuentaRequest
+import com.example.viajando.feature.cuentas.data.remote.dto.CategoriaResponse
+import com.example.viajando.feature.cuentas.data.remote.dto.NegocioRequest
+import com.example.viajando.feature.cuentas.data.remote.dto.NegocioResponse
+import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudResponsableRequest
+import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudResponse
+import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudAdminResponse
+import com.example.viajando.feature.cuentas.data.remote.dto.ResolverSolicitudRequest
+import com.example.viajando.feature.cuentas.data.remote.dto.RecuperarCuentaRequest
+import com.example.viajando.feature.cuentas.data.remote.dto.PublicacionLugarRequest
+import com.example.viajando.feature.cuentas.data.remote.ActualizarRolRequest
+import com.google.gson.Gson
+import java.io.IOException
+import javax.inject.Inject
 
+data class ResultadoRegistro(
+    val codigoRecuperacion: String,
+    val usuarioAutenticado: Usuario?
+)
 
-class UsuarioRepository(
-    private val usuarioDao: UsuarioDao,
-    private val sesionLocal: SesionLocal
+class UsuarioRepository @Inject constructor(
+    private val sesionLocal: SesionLocal,
+    private val cuentasApi: CuentasApi
 ) {
 
+    suspend fun listarCategorias(): List<CategoriaResponse> {
+        val respuesta = cuentasApi.listarCategorias()
+        if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+        return respuesta.body().orEmpty()
+    }
+
+    suspend fun listarMisNegocios(): List<NegocioResponse> {
+        val token = tokenActivo()
+        val respuesta = cuentasApi.listarMisNegocios("Bearer $token")
+        comprobarAutorizacion(respuesta.code())
+        if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+        return respuesta.body().orEmpty()
+    }
+
+    suspend fun guardarNegocio(negocioId: Long?, solicitud: NegocioRequest): NegocioResponse {
+        val token = tokenActivo()
+        val respuesta = if (negocioId == null) {
+            cuentasApi.crearNegocio("Bearer $token", solicitud)
+        } else {
+            cuentasApi.actualizarNegocio("Bearer $token", negocioId, solicitud)
+        }
+        comprobarAutorizacion(respuesta.code())
+        if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+        return respuesta.body() ?: throw IOException("La API devolvió una respuesta vacía.")
+    }
+
+    suspend fun solicitarRolResponsable(motivo: String) {
+        val token = tokenActivo()
+        val respuesta = cuentasApi.solicitarRolResponsable(
+            "Bearer $token", SolicitudResponsableRequest(motivo.trim())
+        )
+        comprobarAutorizacion(respuesta.code())
+        if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+    }
+
+    suspend fun listarMisSolicitudes(): List<SolicitudResponse> {
+        val token = tokenActivo()
+        val respuesta = cuentasApi.listarMisSolicitudes("Bearer $token")
+        comprobarAutorizacion(respuesta.code())
+        if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+        return respuesta.body().orEmpty()
+    }
+
+    suspend fun listarSolicitudesParaAdministrador(): List<SolicitudAdminResponse> {
+        val token = tokenActivo()
+        val respuesta = cuentasApi.listarSolicitudesAdministrador("Bearer $token")
+        comprobarAutorizacion(respuesta.code())
+        if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+        return respuesta.body().orEmpty()
+    }
+
+    suspend fun listarFichasPendientesParaAdministrador(): List<NegocioResponse> {
+        val token = tokenActivo()
+        val respuesta = cuentasApi.listarFichasPendientes("Bearer $token")
+        comprobarAutorizacion(respuesta.code())
+        if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+        return respuesta.body().orEmpty()
+    }
+
+    suspend fun resolverRevisionDeFicha(id: Long, publicar: Boolean) {
+        val token = tokenActivo()
+        val estado = if (publicar) "PUBLICADO" else "RECHAZADO"
+        val respuesta = cuentasApi.actualizarPublicacionLugar(
+            "Bearer $token", id, PublicacionLugarRequest(estado)
+        )
+        comprobarAutorizacion(respuesta.code())
+        if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+    }
+
+    suspend fun resolverSolicitudResponsable(id: Long, aprobada: Boolean) {
+        val token = tokenActivo()
+        val estado = if (aprobada) "APROBADA" else "RECHAZADA"
+        val respuesta = cuentasApi.resolverSolicitud(
+            "Bearer $token", id, ResolverSolicitudRequest(estado)
+        )
+        comprobarAutorizacion(respuesta.code())
+        if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+    }
+
+    private suspend fun tokenActivo(): String = sesionLocal.leerToken()
+        ?.takeIf { it.isNotBlank() } ?: throw IOException("Inicia sesión nuevamente.")
+
+    private suspend fun comprobarAutorizacion(codigo: Int) {
+        if (codigo == 401) {
+            sesionLocal.borrar()
+            throw IOException("La sesión caducó. Inicia sesión nuevamente.")
+        }
+    }
     suspend fun registrar(
         nombre: String,
         correo: String,
         contrasena: String
-    ): Long {
+    ): ResultadoRegistro {
         require(contrasena.isNotBlank()) {
             "Ingresa una contraseña."
         }
-
-        val hash = withContext(Dispatchers.Default) {
-            ContrasenaSegura.generarHash(contrasena)
-        }
-
-        val usuario = UsuarioEntity(
-            nombre = nombre.trim(),
-            correo = correo.trim().lowercase(Locale.ROOT),
-            contrasenaHash = hash
+        val respuesta = cuentasApi.registrar(
+            CrearCuentaRequest(
+                nombre = nombre.trim(),
+                correo = correo.trim().lowercase(Locale.ROOT),
+                contrasena = contrasena
+            )
         )
+        if (!respuesta.isSuccessful) {
+            throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+        }
+        val codigo = respuesta.body()?.codigoRecuperacion
+            ?: throw IOException("La API no devolvió el código de recuperación.")
 
-        return usuarioDao.insertar(usuario)
+        // El registro crea la cuenta; luego iniciamos sesión para dejar la sesión persistida.
+        val usuario = try {
+            iniciarSesion(correo.trim().lowercase(Locale.ROOT), contrasena)
+        } catch (_: IOException) {
+            null
+        }
+        return ResultadoRegistro(codigo, usuario)
+    }
+
+    suspend fun recuperarCuenta(correo: String, codigo: String, nuevaContrasena: String): String {
+        val respuesta = cuentasApi.recuperarCuenta(
+            RecuperarCuentaRequest(correo.trim().lowercase(Locale.ROOT), codigo.trim(), nuevaContrasena)
+        )
+        if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+        return respuesta.body()?.codigoRecuperacion
+            ?: throw IOException("La API no devolvió el nuevo código de recuperación.")
     }
 
     suspend fun iniciarSesion(correo: String, contrasena: String): Usuario? {
         val correoNormalizado = correo.trim().lowercase(Locale.ROOT)
-        val cuenta = usuarioDao.buscarPorCorreo(correoNormalizado) ?: return null
-
-        val coincide = withContext(Dispatchers.Default) {
-            ContrasenaSegura.verificar(contrasena, cuenta.contrasenaHash)
+        val respuesta = cuentasApi.iniciarSesion(
+            InicioSesionRequest(correoNormalizado, contrasena)
+        )
+        if (!respuesta.isSuccessful) {
+            if (respuesta.code() == 401) return null
+            throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
         }
 
-        if (!coincide) return null
-
-        sesionLocal.guardar(cuenta.id)
-
-        return Usuario(
-            id = cuenta.id,
-            nombre = cuenta.nombre,
-            correo = cuenta.correo,
-            rol = cuenta.rol
-        )
+        val cuerpo = respuesta.body() ?: throw IOException("La API devolvió una respuesta vacía.")
+        val usuario = cuerpo.usuario.aModelo()
+        sesionLocal.guardar(usuario.id, cuerpo.token)
+        return usuario
     }
 
     suspend fun recuperarSesion(): Usuario? {
-        val id = sesionLocal.leerUsuarioId() ?: return null
-        val usuario = usuarioDao.buscarPerfilPorId(id)
-
-        if (usuario == null) {
+        val token = sesionLocal.leerToken()
+        if (token.isNullOrBlank()) {
             sesionLocal.borrar()
+            return null
         }
 
-        return usuario
+        val respuesta = cuentasApi.obtenerPerfil("Bearer $token")
+        if (respuesta.code() == 401) {
+            sesionLocal.borrar()
+            return null
+        }
+        if (!respuesta.isSuccessful) {
+            throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+        }
+
+        val perfil = respuesta.body() ?: throw IOException("La API devolvió un perfil vacío.")
+        return perfil.aModelo()
     }
 
     suspend fun actualizarNombreDelPerfil(idPerfil: Long, nombre: String): Usuario? {
         val nombreLimpio = nombre.trim()
         require(nombreLimpio.isNotEmpty()) { "Escribe tu nombre." }
 
-        val idActivo = sesionLocal.leerUsuarioId() ?: return null
-        if (idActivo != idPerfil) return null
+        val token = sesionLocal.leerToken() ?: return null
+        if (sesionLocal.leerUsuarioId() != idPerfil) return null
 
-        val filasActualizadas = usuarioDao.actualizarNombre(idActivo, nombreLimpio)
-        if (filasActualizadas != 1) return null
+        val respuesta = cuentasApi.actualizarPerfil(
+            "Bearer $token",
+            ActualizarPerfilRequest(nombreLimpio)
+        )
+        if (respuesta.code() == 401) {
+            sesionLocal.borrar()
+            return null
+        }
+        if (!respuesta.isSuccessful) {
+            throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+        }
 
-        return usuarioDao.buscarPerfilPorId(idActivo)
+        return respuesta.body()?.aModelo()
+            ?: throw IOException("La API devolvió un perfil vacío.")
     }
 
     suspend fun listarUsuariosParaAdministrador(): List<Usuario> {
-        val idActivo = sesionLocal.leerUsuarioId() ?: return emptyList()
-        return usuarioDao.listarUsuariosParaAdministrador(idActivo)
+        val token = sesionLocal.leerToken() ?: throw IOException("Inicia sesión nuevamente.")
+        val respuesta = cuentasApi.listarUsuariosAdministrador("Bearer $token")
+        if (respuesta.code() == 401) {
+            sesionLocal.borrar()
+            throw IOException("La sesión caducó. Inicia sesión nuevamente.")
+        }
+        if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+        return respuesta.body().orEmpty().map { it.aModelo() }
+    }
+
+    suspend fun cambiarRolDeUsuario(id: Long, rol: Rol): Rol {
+        require(rol == Rol.USUARIO || rol == Rol.RESPONSABLE_NEGOCIO)
+        val token = sesionLocal.leerToken() ?: throw IOException("Inicia sesión nuevamente.")
+        val rolApi = if (rol == Rol.RESPONSABLE_NEGOCIO) "RESPONSABLE_NEGOCIO" else "USUARIO"
+        val respuesta = cuentasApi.actualizarRol(
+            "Bearer $token", id, ActualizarRolRequest(rolApi)
+        )
+        if (respuesta.code() == 401) {
+            sesionLocal.borrar()
+            throw IOException("La sesión caducó. Inicia sesión nuevamente.")
+        }
+        if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+        val rolDevuelto = respuesta.body()?.rol
+            ?: throw IOException("La API devolvió una respuesta vacía.")
+        return rolDevuelto.toRol()
+            ?: throw IOException("La API devolvió un rol de usuario desconocido.")
     }
 
     suspend fun cerrarSesion() {
-        sesionLocal.borrar()
+        val token = sesionLocal.leerToken()
+        try {
+            if (!token.isNullOrBlank()) cuentasApi.cerrarSesion("Bearer $token")
+        } catch (_: IOException) {
+            // El cierre local debe funcionar aunque el dispositivo esté sin conexión.
+        } finally {
+            sesionLocal.borrar()
+        }
+    }
+
+    private fun PerfilResponse.aModelo(): Usuario {
+        val rolValido = rol.toRol()
+            ?: throw IOException("La API devolvió un rol de usuario desconocido.")
+        return Usuario(id = id, nombre = nombre, correo = correo, rol = rolValido)
+    }
+
+    private fun com.example.viajando.feature.cuentas.data.remote.dto.UsuarioAdminResponse.aModelo(): Usuario {
+        val rolValido = rol.toRol()
+            ?: throw IOException("La API devolvió un rol de usuario desconocido.")
+        return Usuario(id = id, nombre = nombre, correo = correo, rol = rolValido)
+    }
+
+    private fun String.toRol(): Rol? = when (this) {
+        "ADMIN", "ADMINISTRADOR" -> Rol.ADMINISTRADOR
+        "USUARIO" -> Rol.USUARIO
+        "RESPONSABLE_NEGOCIO" -> Rol.RESPONSABLE_NEGOCIO
+        else -> null
+    }
+
+    private fun errorDeApi(codigo: Int, cuerpo: String?): IOException {
+        val mensaje = runCatching {
+            Gson().fromJson(cuerpo, ErrorApiResponse::class.java)?.error
+        }.getOrNull()
+        return IOException(mensaje ?: "La API respondió con el código $codigo.")
     }
 }
