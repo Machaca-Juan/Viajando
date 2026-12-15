@@ -2,6 +2,7 @@ package com.example.viajando.feature.explorar.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.viajando.R
-import com.example.viajando.feature.explorar.model.EstadoPrecio
 import com.example.viajando.feature.explorar.model.Lugar
 import com.example.viajando.feature.explorar.model.TipoLugar
 import com.example.viajando.ui.components.ViajandoButton
@@ -52,11 +52,11 @@ import com.example.viajando.ui.components.ViajandoStatusChip
 import com.example.viajando.ui.components.tipoTarjetaServicio
 import com.example.viajando.ui.theme.ViajandoColor
 import com.example.viajando.ui.theme.ViajandoEspacios
-import java.math.BigDecimal
 
 @Composable
 fun ExplorarScreen(
     onPlanificarViaje: () -> Unit,
+    onAbrirLugar: (Long) -> Unit,
     viewModel: ExplorarViewModel = hiltViewModel(),
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
@@ -134,7 +134,7 @@ fun ExplorarScreen(
                 }
 
                 else -> items(estado.visibles, key = { it.id }) { lugar ->
-                    TarjetaLugar(lugar)
+                    TarjetaLugar(lugar, onClick = { onAbrirLugar(lugar.id) })
                 }
             }
 
@@ -165,9 +165,12 @@ private fun FiltroChip(texto: String, seleccionado: Boolean, onClick: () -> Unit
 }
 
 @Composable
-private fun TarjetaLugar(lugar: Lugar) {
+private fun TarjetaLugar(lugar: Lugar, onClick: () -> Unit) {
     ViajandoCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClickLabel = "Ver detalle de ${lugar.nombre}", onClick = onClick),
         tipo = tipoTarjetaServicio(lugar.categoria),
     ) {
         Row(
@@ -194,20 +197,10 @@ private fun TarjetaLugar(lugar: Lugar) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Text(textoPrecio(lugar), style = MaterialTheme.typography.labelLarge)
+        Text(lugar.textoPrecio(), style = MaterialTheme.typography.labelLarge)
         lugar.promedio?.let { promedio ->
             Text("★ $promedio (${lugar.totalResenas} reseñas)", style = MaterialTheme.typography.bodySmall)
         }
-    }
-}
-
-private fun textoPrecio(lugar: Lugar): String = when (lugar.estadoPrecio) {
-    EstadoPrecio.GRATIS -> "Gratis"
-    EstadoPrecio.PENDIENTE -> "Precio por confirmar"
-    EstadoPrecio.ESTIMADO -> {
-        val importe = BigDecimal.valueOf(lugar.precioCentimos ?: 0L, 2).toPlainString()
-        val unidad = lugar.unidadPrecio?.lowercase()?.let { " por $it" }.orEmpty()
-        "Desde S/ $importe$unidad"
     }
 }
 
