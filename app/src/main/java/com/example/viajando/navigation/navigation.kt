@@ -45,9 +45,10 @@ import com.example.viajando.feature.cuentas.ui.EstadoAdministracionUsuarios
 import com.example.viajando.feature.cuentas.ui.EstadoMisNegocios
 import com.example.viajando.feature.cuentas.ui.MisNegociosScreen
 import com.example.viajando.feature.cuentas.ui.MisNegociosViewModel
+import com.example.viajando.ui.components.ViajandoBackButton
+import com.example.viajando.ui.components.ViajandoPageTitle
+import com.example.viajando.ui.theme.ViajandoEspacios
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.TextButton
-import com.example.viajando.ui.theme.ModoApariencia
 
 private const val LOGIN_DESDE_VIAJE = "viaje/login"
 private const val ADMIN_USUARIOS = "cuentas/usuarios"
@@ -68,11 +69,14 @@ private val pestanasNegocio = listOf(
     CUENTA_NEGOCIO to "Cuenta",
 )
 
+private fun pestanaDeRuta(ruta: String): String = when (ruta) {
+    LOGIN_DESDE_VIAJE, ADMIN_USUARIOS -> "cuentas"
+    DETALLE_LUGAR -> "explorar"
+    else -> ruta
+}
+
 @Composable
-fun AppNavHost(
-    modoApariencia: ModoApariencia,
-    onCambiarApariencia: (ModoApariencia) -> Unit,
-) {
+fun AppNavHost() {
     val navController = rememberNavController()
 
     val login = hiltViewModel<LoginViewModel>()
@@ -152,21 +156,22 @@ fun AppNavHost(
     }
 
     val pestanas = if (enModoNegocio) pestanasNegocio else pestanasViajero
-    val pestanaActual = when (rutaActual) {
-        LOGIN_DESDE_VIAJE, ADMIN_USUARIOS -> "cuentas"
-        DETALLE_LUGAR -> "explorar"
-        else -> rutaActual
-    }
+    val pestanaActual = pestanaDeRuta(rutaActual)
 
     fun irAPestana(ruta: String) {
+        val origen = navController.currentDestination?.route ?: return
+        val pestanaOrigen = pestanaDeRuta(origen)
         when {
-            ruta == "explorar" && rutaActual == DETALLE_LUGAR ->
+            ruta == "explorar" && origen == DETALLE_LUGAR ->
                 navController.popBackStack("explorar", inclusive = false)
-            ruta == pestanaActual -> Unit
-            enModoNegocio && ruta == CUENTA_NEGOCIO -> abrirCuentaNegocio()
-            enModoNegocio -> navController.popBackStack(MIS_NEGOCIOS, inclusive = false)
+            ruta == "cuentas" && origen == ADMIN_USUARIOS ->
+                navController.popBackStack("cuentas", inclusive = false)
+            ruta == pestanaOrigen -> Unit
+            origen == MIS_NEGOCIOS && ruta == CUENTA_NEGOCIO -> abrirCuentaNegocio()
+            origen == CUENTA_NEGOCIO && ruta == MIS_NEGOCIOS ->
+                navController.popBackStack(MIS_NEGOCIOS, inclusive = false)
             else -> {
-                if (rutaActual != pestanaActual) {
+                if (origen != pestanaOrigen) {
                     navController.popBackStack()
                 }
                 if (navController.currentDestination?.route != ruta) {
@@ -247,8 +252,13 @@ fun AppNavHost(
 
             composable("viaje") {
                 when (val estado = estadoLogin) {
-                    EstadoLogin.Restaurando -> Text("Recuperando sesión…")
-                    EstadoLogin.Cerrando -> Text("Cerrando sesión…")
+                    EstadoLogin.Restaurando, EstadoLogin.Cerrando -> Column {
+                        ViajandoPageTitle("Mis viajes")
+                        Text(
+                            if (estado == EstadoLogin.Restaurando) "Recuperando sesión…" else "Cerrando sesión…",
+                            modifier = Modifier.padding(ViajandoEspacios.pantalla),
+                        )
+                    }
 
                     else -> {
                         val usuario = (estado as? EstadoLogin.Autenticado)?.usuario
@@ -283,8 +293,6 @@ fun AppNavHost(
                         login = login,
                         onAdministrarUsuarios = { abrirAdministracion() },
                         onCambiarModoNegocio = { abrirMisNegocios() },
-                        modoApariencia = modoApariencia,
-                        onCambiarApariencia = onCambiarApariencia
                     )
                 }
             }
@@ -294,8 +302,6 @@ fun AppNavHost(
                     login = login,
                     onAdministrarUsuarios = { abrirAdministracion() },
                     onCambiarModoNegocio = { abrirMisNegocios() },
-                    modoApariencia = modoApariencia,
-                    onCambiarApariencia = onCambiarApariencia
                 )
             }
 
@@ -325,7 +331,8 @@ fun AppNavHost(
                     estado = estadoPantalla,
                     onCambiarRol = { usuario -> adminViewModel?.cambiarRol(usuario) },
                     onResolverSolicitud = { id, aprobada -> adminViewModel?.resolverSolicitud(id, aprobada) },
-                    onResolverFicha = { id, publicar -> adminViewModel?.resolverFicha(id, publicar) },
+                    onResolverFicha = { id, publicar, motivo -> adminViewModel?.resolverFicha(id, publicar, motivo) },
+                    onReintentar = { adminViewModel?.cargar() },
                     onVolver = { navController.popBackStack() }
                 )
             }
@@ -337,8 +344,6 @@ fun AppNavHost(
                         onAdministrarUsuarios = { abrirAdministracion() },
                         onCambiarModoNegocio = { volverAlModoViajero() },
                         modoNegocio = true,
-                        modoApariencia = modoApariencia,
-                        onCambiarApariencia = onCambiarApariencia
                     )
                 }
             }
@@ -347,13 +352,21 @@ fun AppNavHost(
                 val sesion = estadoLogin as? EstadoLogin.Autenticado
 
                 when {
-                    estadoLogin == EstadoLogin.Restaurando -> Text("Recuperando sesión…")
+                    estadoLogin == EstadoLogin.Restaurando -> Column {
+                        ViajandoPageTitle("Mis negocios")
+                        Text("Recuperando sesión…", modifier = Modifier.padding(ViajandoEspacios.pantalla))
+                    }
 
                     sesion == null || sesion.usuario.rol != Rol.RESPONSABLE_NEGOCIO -> {
                         Column {
-                            Text("Tu cuenta no tiene permiso para gestionar negocios.")
-                            TextButton(onClick = { navController.popBackStack() }) {
-                                Text("Volver")
+                            ViajandoPageTitle("Mis negocios")
+                            Column(modifier = Modifier.padding(ViajandoEspacios.pantalla)) {
+                                Text("Tu cuenta no tiene permiso para gestionar negocios.")
+                                ViajandoBackButton(
+                                    texto = "Volver",
+                                    onClick = { navController.popBackStack() },
+                                    modifier = Modifier.padding(top = ViajandoEspacios.pequeno),
+                                )
                             }
                         }
                     }

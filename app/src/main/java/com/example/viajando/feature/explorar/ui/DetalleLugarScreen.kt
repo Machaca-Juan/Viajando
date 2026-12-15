@@ -12,7 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -23,6 +22,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.viajando.feature.explorar.model.Lugar
 import com.example.viajando.feature.explorar.model.TipoLugar
+import com.example.viajando.ui.components.ViajandoBackButton
 import com.example.viajando.ui.components.ViajandoButton
 import com.example.viajando.ui.components.ViajandoCard
 import com.example.viajando.ui.components.ViajandoPageTitle
@@ -48,7 +48,7 @@ fun DetalleLugarScreen(
                 .padding(ViajandoEspacios.pantalla),
             verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.contenido),
         ) {
-            TextButton(onClick = onVolver) { Text("Volver al catálogo") }
+            ViajandoBackButton(texto = "Volver al catálogo", onClick = onVolver)
 
             when {
                 estado.cargando -> Box(

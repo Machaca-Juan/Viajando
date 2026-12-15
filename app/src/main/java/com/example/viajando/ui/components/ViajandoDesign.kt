@@ -2,7 +2,6 @@ package com.example.viajando.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.semantics.heading
@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import com.example.viajando.ui.theme.ViajandoEspacios
 import com.example.viajando.ui.theme.ViajandoColor
-import com.example.viajando.ui.theme.ModoApariencia
+import com.example.viajando.ui.theme.LocalControlApariencia
 
 /** Variantes por categoría para que los servicios se distingan con la misma identidad visual. */
 enum class ViajandoCardTipo { GENERAL, DESTACADA, NATURALEZA, CULTURA, GASTRONOMIA, ALOJAMIENTO }
@@ -103,7 +103,7 @@ fun ViajandoCard(
     }
 }
 
-/** Encabezado de ancho completo con una línea inferior y espacio para una acción a la derecha. */
+/** Encabezado compartido con el selector de apariencia de la aplicación. */
 @Composable
 fun ViajandoPageTitle(
     titulo: String,
@@ -131,6 +131,7 @@ fun ViajandoPageTitle(
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
                 trailingContent?.invoke(this)
+                ViajandoThemeButton()
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
@@ -157,17 +158,10 @@ fun ViajandoIcono(
 }
 
 @Composable
-fun ViajandoThemeButton(
-    modo: ModoApariencia,
-    onCambiar: (ModoApariencia) -> Unit,
-) {
-    val oscuro = when (modo) {
-        ModoApariencia.SISTEMA -> isSystemInDarkTheme()
-        ModoApariencia.CLARO -> false
-        ModoApariencia.OSCURO -> true
-    }
+private fun ViajandoThemeButton() {
+    val control = LocalControlApariencia.current ?: return
     FilledTonalIconButton(
-        onClick = { onCambiar(if (oscuro) ModoApariencia.CLARO else ModoApariencia.OSCURO) },
+        onClick = control.alternar,
         modifier = Modifier.size(48.dp),
         shape = MaterialTheme.shapes.small,
         colors = IconButtonDefaults.filledTonalIconButtonColors(
@@ -176,24 +170,27 @@ fun ViajandoThemeButton(
         ),
     ) {
         Icon(
-            imageVector = if (oscuro) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
-            contentDescription = if (oscuro) "Cambiar a modo claro" else "Cambiar a modo oscuro",
+            imageVector = if (control.oscuro) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
+            contentDescription = if (control.oscuro) "Cambiar a modo claro" else "Cambiar a modo oscuro",
         )
     }
 }
 
-/** Campos blancos para destacar sobre tarjetas teñidas; solo el borde/etiqueta usa el rosa. */
+/** Los campos conservan la superficie del tema. El acento de sección se aplica al borde. */
 @Composable
-fun ViajandoOutlinedFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
-    focusedContainerColor = MaterialTheme.colorScheme.surface,
-    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-    disabledContainerColor = MaterialTheme.colorScheme.surface,
-    errorContainerColor = MaterialTheme.colorScheme.surface,
-    focusedBorderColor = MaterialTheme.colorScheme.secondary,
-    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-    focusedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-    cursorColor = MaterialTheme.colorScheme.secondary,
-)
+fun ViajandoOutlinedFieldColors(acentoBorde: Color? = null): TextFieldColors {
+    val esquema = MaterialTheme.colorScheme
+    return OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = esquema.surface,
+        unfocusedContainerColor = esquema.surface,
+        disabledContainerColor = esquema.surface,
+        errorContainerColor = esquema.surface,
+        focusedBorderColor = acentoBorde ?: esquema.secondary,
+        unfocusedBorderColor = acentoBorde ?: esquema.outline,
+        focusedLabelColor = if (acentoBorde == null) esquema.onSecondaryContainer else esquema.onSurface,
+        cursorColor = if (acentoBorde == null) esquema.secondary else esquema.onSurface,
+    )
+}
 
 /** Panel breve para marca o bienvenida. Mantenerlo compacto y reservarlo para acceso/introducción. */
 @Composable
@@ -231,19 +228,26 @@ fun ViajandoField(
     isError: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    minLines: Int = 1,
+    supportingText: String? = null,
+    acentoBorde: Color? = null,
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
+        supportingText = supportingText?.let { mensaje -> { Text(mensaje) } },
         modifier = modifier,
         enabled = enabled,
         singleLine = singleLine,
+        maxLines = maxLines,
+        minLines = minLines,
         isError = isError,
         keyboardOptions = keyboardOptions,
         visualTransformation = visualTransformation,
         shape = MaterialTheme.shapes.medium,
-        colors = ViajandoOutlinedFieldColors(),
+        colors = ViajandoOutlinedFieldColors(acentoBorde),
     )
 }
 

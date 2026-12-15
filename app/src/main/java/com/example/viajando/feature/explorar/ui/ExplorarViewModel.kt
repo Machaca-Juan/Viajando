@@ -8,6 +8,7 @@ import com.example.viajando.feature.explorar.model.TipoLugar
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.text.Normalizer
@@ -51,22 +52,32 @@ class ExplorarViewModel @Inject constructor(
     private val _estado = MutableStateFlow(ExplorarUiState())
     val estado = _estado.asStateFlow()
 
-    init { cargar() }
-
-    fun cargar() {
-        _estado.update { it.copy(cargando = true, error = null) }
+    init {
         viewModelScope.launch {
-            repositorio.listarLugares()
-                .onSuccess { lugares ->
-                    _estado.update { it.copy(cargando = false, lugares = lugares) }
-                }
-                .onFailure { e ->
-                    _estado.update {
-                        it.copy(cargando = false, error = e.message ?: "No se pudo cargar el catálogo.")
+            repositorio.revision.collectLatest {
+                _estado.update { it.copy(cargando = true, error = null) }
+                repositorio.listarLugares()
+                    .onSuccess { lugares ->
+                        _estado.update {
+                            it.copy(
+                                cargando = false,
+                                lugares = lugares,
+                                categoria = it.categoria?.takeIf { categoria ->
+                                    lugares.any { lugar -> lugar.categoria == categoria }
+                                },
+                            )
+                        }
                     }
-                }
+                    .onFailure { e ->
+                        _estado.update {
+                            it.copy(cargando = false, error = e.message ?: "No se pudo cargar el catálogo.")
+                        }
+                    }
+            }
         }
     }
+
+    fun cargar() = repositorio.invalidarCatalogo()
 
     fun onBusqueda(texto: String) = _estado.update { it.copy(busqueda = texto) }
 

@@ -5,9 +5,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.dp
 
 enum class ModoApariencia { SISTEMA, CLARO, OSCURO }
+
+internal data class ControlApariencia(val oscuro: Boolean, val alternar: () -> Unit)
+
+internal val LocalControlApariencia = compositionLocalOf<ControlApariencia?> { null }
+
+@Composable
+internal fun ModoApariencia.esOscuro(): Boolean = when (this) {
+    ModoApariencia.SISTEMA -> isSystemInDarkTheme()
+    ModoApariencia.CLARO -> false
+    ModoApariencia.OSCURO -> true
+}
 
 private val ViajandoFormas = Shapes(
     extraSmall = RoundedCornerShape(10.dp),
@@ -21,18 +34,22 @@ private val ViajandoFormas = Shapes(
 @Composable
 fun ViajandoTheme(
     modoApariencia: ModoApariencia = ModoApariencia.SISTEMA,
+    onCambiarApariencia: ((ModoApariencia) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val usaTemaOscuro = when (modoApariencia) {
-        ModoApariencia.SISTEMA -> isSystemInDarkTheme()
-        ModoApariencia.CLARO -> false
-        ModoApariencia.OSCURO -> true
+    val oscuro = modoApariencia.esOscuro()
+    val control = onCambiarApariencia?.let { cambiar ->
+        ControlApariencia(oscuro = oscuro) {
+            cambiar(if (oscuro) ModoApariencia.CLARO else ModoApariencia.OSCURO)
+        }
     }
 
-    MaterialTheme(
-        colorScheme = if (usaTemaOscuro) ViajandoOscuro else ViajandoClaro,
-        typography = ViajandoTypography,
-        shapes = ViajandoFormas,
-        content = content,
-    )
+    CompositionLocalProvider(LocalControlApariencia provides control) {
+        MaterialTheme(
+            colorScheme = if (oscuro) ViajandoOscuro else ViajandoClaro,
+            typography = ViajandoTypography,
+            shapes = ViajandoFormas,
+            content = content,
+        )
+    }
 }

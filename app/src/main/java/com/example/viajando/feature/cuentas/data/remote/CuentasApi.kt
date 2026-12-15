@@ -20,6 +20,7 @@ import com.example.viajando.feature.cuentas.data.remote.dto.ResolverSolicitudReq
 import com.example.viajando.feature.cuentas.data.remote.dto.RecuperarCuentaRequest
 import com.example.viajando.feature.cuentas.data.remote.dto.RecuperarCuentaResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.PublicacionLugarRequest
+import com.example.viajando.feature.cuentas.data.remote.dto.PublicacionLugarResponse
 import retrofit2.http.Query
 import retrofit2.http.PUT
 import okhttp3.OkHttpClient
@@ -68,7 +69,9 @@ interface CuentasApi {
 
     @GET("admin/usuarios")
     suspend fun listarUsuariosAdministrador(
-        @Header("Authorization") autorizacion: String
+        @Header("Authorization") autorizacion: String,
+        @Query("limite") limite: Int,
+        @Query("offset") offset: Int,
     ): Response<List<UsuarioAdminResponse>>
 
     @PATCH("admin/usuarios/{id}/rol")
@@ -116,9 +119,10 @@ interface CuentasApi {
     ): Response<List<SolicitudAdminResponse>>
 
     @GET("admin/lugares")
-    suspend fun listarFichasPendientes(
+    suspend fun listarFichasAdministrador(
         @Header("Authorization") autorizacion: String,
-        @Query("estado") estado: String = "PENDIENTE"
+        @Query("limite") limite: Int,
+        @Query("offset") offset: Int,
     ): Response<List<NegocioResponse>>
 
     @PATCH("admin/lugares/{id}/publicacion")
@@ -126,7 +130,7 @@ interface CuentasApi {
         @Header("Authorization") autorizacion: String,
         @Path("id") id: Long,
         @Body solicitud: PublicacionLugarRequest
-    ): Response<SolicitudResponsableResponse>
+    ): Response<PublicacionLugarResponse>
 
     @PATCH("admin/solicitudes/{id}")
     suspend fun resolverSolicitud(

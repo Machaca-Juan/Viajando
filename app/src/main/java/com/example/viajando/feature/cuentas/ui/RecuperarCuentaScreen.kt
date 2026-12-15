@@ -12,7 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.viajando.ui.components.ViajandoBackButton
 import com.example.viajando.ui.components.ViajandoButton
 import com.example.viajando.ui.components.ViajandoOutlinedFieldColors
 import com.example.viajando.ui.theme.ViajandoEspacios
@@ -41,13 +41,12 @@ fun RecuperarCuentaScreen(viewModel: RecuperarCuentaViewModel, onVolver: () -> U
             .padding(ViajandoEspacios.pantalla),
         verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.contenido)
     ) {
-        Text("Recuperar cuenta", style = MaterialTheme.typography.headlineSmall)
         if (estado is EstadoRecuperarCuenta.Hecha) {
             val resultado = estado as EstadoRecuperarCuenta.Hecha
             Text("Contraseña actualizada. Tus otras sesiones se cerraron.")
             Text("Guarda este nuevo código de recuperación; el anterior dejó de funcionar:")
             Text(resultado.nuevoCodigo, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-            TextButton(onClick = onVolver) { Text("Volver al inicio de sesión") }
+            ViajandoBackButton(texto = "Volver al inicio de sesión", onClick = onVolver)
         } else {
             OutlinedTextField(correo, { correo = it }, label = { Text("Correo electrónico") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), singleLine = true, enabled = !guardando, modifier = Modifier.fillMaxWidth(), colors = ViajandoOutlinedFieldColors())
             OutlinedTextField(codigo, { codigo = it }, label = { Text("Código de recuperación") }, singleLine = true, enabled = !guardando, modifier = Modifier.fillMaxWidth(), colors = ViajandoOutlinedFieldColors())
@@ -62,7 +61,7 @@ fun RecuperarCuentaScreen(viewModel: RecuperarCuentaViewModel, onVolver: () -> U
                 enabled = !guardando,
                 modifier = Modifier.fillMaxWidth()
             )
-            TextButton(onClick = onVolver, enabled = !guardando) { Text("Volver") }
+            ViajandoBackButton(texto = "Volver al inicio de sesión", onClick = onVolver, enabled = !guardando)
         }
     }
 }
