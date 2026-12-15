@@ -2,6 +2,8 @@ package com.example.viajando.feature.explorar.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,14 +13,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,56 +35,203 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.viajando.R
+import com.example.viajando.feature.explorar.model.Lugar
+import com.example.viajando.feature.explorar.model.TipoLugar
 import com.example.viajando.ui.components.ViajandoButton
 import com.example.viajando.ui.components.ViajandoCard
 import com.example.viajando.ui.components.ViajandoCardTipo
+import com.example.viajando.ui.components.ViajandoField
 import com.example.viajando.ui.components.ViajandoIcono
 import com.example.viajando.ui.components.ViajandoPageTitle
+import com.example.viajando.ui.components.ViajandoStatusChip
+import com.example.viajando.ui.components.tipoTarjetaServicio
 import com.example.viajando.ui.theme.ViajandoColor
 import com.example.viajando.ui.theme.ViajandoEspacios
 
 @Composable
-fun ExplorarScreen(onPlanificarViaje: () -> Unit) {
+fun ExplorarScreen(
+    onPlanificarViaje: () -> Unit,
+    onAbrirLugar: (Long) -> Unit,
+    viewModel: ExplorarViewModel = hiltViewModel(),
+) {
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+
     Column(modifier = Modifier.fillMaxSize()) {
         ViajandoPageTitle("Viajando", icono = Icons.Outlined.Explore)
-        Column(
-            modifier = Modifier.fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(ViajandoEspacios.pantalla),
-            verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.pantalla),
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(ViajandoEspacios.pantalla),
+            verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.contenido),
         ) {
-            PortadaPuno()
+            item { PortadaPuno() }
 
-            ViajandoCard(
-                tipo = ViajandoCardTipo.DESTACADA,
-                contentPadding = PaddingValues(ViajandoEspacios.pantalla),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.contenido),
-                ) {
-                    ViajandoIcono(Icons.Outlined.Map)
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.minimo),
-                    ) {
-                        Text("Tu próximo viaje", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Consulta tus itinerarios en un solo lugar.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                ViajandoButton(
-                    texto = "Ir a Mis viajes",
-                    onClick = onPlanificarViaje,
+            item {
+                ViajandoField(
+                    value = estado.busqueda,
+                    onValueChange = viewModel::onBusqueda,
+                    label = "Buscar por nombre, categoría o zona",
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+
+            item {
+                FilaDeFiltros {
+                    FiltroChip("Todos", estado.tipo == null) { viewModel.onTipo(null) }
+                    FiltroChip("Atractivos", estado.tipo == TipoLugar.ATRACTIVO) {
+                        viewModel.onTipo(TipoLugar.ATRACTIVO)
+                    }
+                    FiltroChip("Negocios", estado.tipo == TipoLugar.NEGOCIO) {
+                        viewModel.onTipo(TipoLugar.NEGOCIO)
+                    }
+                }
+            }
+
+            if (estado.categorias.isNotEmpty()) {
+                item {
+                    FilaDeFiltros {
+                        FiltroChip("Todas", estado.categoria == null) { viewModel.onCategoria(null) }
+                        estado.categorias.forEach { categoria ->
+                            FiltroChip(categoria, estado.categoria == categoria) {
+                                viewModel.onCategoria(categoria)
+                            }
+                        }
+                    }
+                }
+            }
+
+            when {
+                estado.cargando -> item {
+                    Box(Modifier.fillMaxWidth().padding(ViajandoEspacios.seccion), Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+
+                estado.error != null -> item {
+                    ViajandoCard(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            estado.error.orEmpty(),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        ViajandoButton(
+                            texto = "Reintentar",
+                            onClick = viewModel::cargar,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+
+                estado.visibles.isEmpty() -> item {
+                    Text(
+                        "No encontramos lugares con esa búsqueda o esos filtros.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                else -> items(estado.visibles, key = { it.id }) { lugar ->
+                    TarjetaLugar(lugar, onClick = { onAbrirLugar(lugar.id) })
+                }
+            }
+
+            item { TarjetaProximoViaje(onPlanificarViaje) }
         }
+    }
+}
+
+@Composable
+private fun FilaDeFiltros(contenido: @Composable () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno),
+    ) { contenido() }
+}
+
+@Composable
+private fun FiltroChip(texto: String, seleccionado: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = seleccionado,
+        onClick = onClick,
+        label = { Text(texto) },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        ),
+    )
+}
+
+@Composable
+private fun TarjetaLugar(lugar: Lugar, onClick: () -> Unit) {
+    ViajandoCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClickLabel = "Ver detalle de ${lugar.nombre}", onClick = onClick),
+        tipo = tipoTarjetaServicio(lugar.categoria),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno),
+        ) {
+            Text(
+                lugar.nombre,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            ViajandoStatusChip(if (lugar.tipo == TipoLugar.NEGOCIO) "Negocio" else "Atractivo")
+        }
+        Text(
+            listOf(lugar.categoria, lugar.zona).filter { it.isNotBlank() }.joinToString(" · "),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (lugar.descripcion.isNotBlank()) {
+            Text(
+                lugar.descripcion,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(lugar.textoPrecio(), style = MaterialTheme.typography.labelLarge)
+        lugar.promedio?.let { promedio ->
+            Text("★ $promedio (${lugar.totalResenas} reseñas)", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun TarjetaProximoViaje(onPlanificarViaje: () -> Unit) {
+    ViajandoCard(
+        tipo = ViajandoCardTipo.DESTACADA,
+        contentPadding = PaddingValues(ViajandoEspacios.pantalla),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.contenido),
+        ) {
+            ViajandoIcono(Icons.Outlined.Map)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.minimo),
+            ) {
+                Text("Tu próximo viaje", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Consulta tus itinerarios en un solo lugar.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        ViajandoButton(
+            texto = "Ir a Mis viajes",
+            onClick = onPlanificarViaje,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

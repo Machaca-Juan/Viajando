@@ -1,0 +1,135 @@
+package com.example.viajando.feature.explorar.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.viajando.feature.explorar.model.Lugar
+import com.example.viajando.feature.explorar.model.TipoLugar
+import com.example.viajando.ui.components.ViajandoButton
+import com.example.viajando.ui.components.ViajandoCard
+import com.example.viajando.ui.components.ViajandoPageTitle
+import com.example.viajando.ui.components.ViajandoStatusChip
+import com.example.viajando.ui.components.tipoTarjetaServicio
+import com.example.viajando.ui.theme.ViajandoEspacios
+import java.util.Locale
+
+@Composable
+fun DetalleLugarScreen(
+    onVolver: () -> Unit,
+    viewModel: DetalleLugarViewModel = hiltViewModel(),
+) {
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    val lugar = estado.lugar
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        ViajandoPageTitle("Detalle del lugar")
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(ViajandoEspacios.pantalla),
+            verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.contenido),
+        ) {
+            TextButton(onClick = onVolver) { Text("Volver al catálogo") }
+
+            when {
+                estado.cargando -> Box(
+                    Modifier.fillMaxWidth().padding(ViajandoEspacios.seccion),
+                    Alignment.Center,
+                ) { CircularProgressIndicator() }
+
+                estado.error != null -> ViajandoCard(modifier = Modifier.fillMaxWidth()) {
+                    Text(estado.error.orEmpty(), color = MaterialTheme.colorScheme.error)
+                    ViajandoButton(
+                        texto = "Reintentar",
+                        onClick = viewModel::cargar,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                lugar != null -> ContenidoLugar(lugar)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ContenidoLugar(lugar: Lugar) {
+    ViajandoCard(
+        modifier = Modifier.fillMaxWidth(),
+        tipo = tipoTarjetaServicio(lugar.categoria),
+    ) {
+        Text(
+            lugar.nombre,
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.semantics { heading() },
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno)) {
+            ViajandoStatusChip(if (lugar.tipo == TipoLugar.NEGOCIO) "Negocio" else "Atractivo")
+            if (lugar.categoria.isNotBlank()) ViajandoStatusChip(lugar.categoria)
+        }
+        if (lugar.descripcion.isNotBlank()) {
+            Text(lugar.descripcion, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+
+    ViajandoCard(modifier = Modifier.fillMaxWidth()) {
+        Text("Información", style = MaterialTheme.typography.titleMedium)
+        DatoFila("Precio", lugar.textoPrecio())
+        DatoFila("Zona", lugar.zona)
+        DatoFila("Dirección", lugar.direccion)
+        if (lugar.tipo == TipoLugar.NEGOCIO) {
+            DatoFila("Horario", lugar.horario)
+            DatoFila("Contacto", lugar.contacto)
+        }
+        DatoFila(
+            "Coordenadas",
+            String.format(Locale.US, "%.4f, %.4f", lugar.latitud, lugar.longitud),
+        )
+    }
+
+    ViajandoCard(modifier = Modifier.fillMaxWidth()) {
+        Text("Reseñas", style = MaterialTheme.typography.titleMedium)
+        val promedio = lugar.promedio
+        Text(
+            if (lugar.totalResenas == 0 || promedio == null) {
+                "Aún no hay reseñas."
+            } else {
+                "★ $promedio · ${lugar.totalResenas} reseñas"
+            },
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+/** Una etiqueta con su valor; no se dibuja si el dato viene vacío. */
+@Composable
+private fun DatoFila(etiqueta: String, valor: String?) {
+    if (valor.isNullOrBlank()) return
+    Column {
+        Text(
+            etiqueta,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(valor, style = MaterialTheme.typography.bodyLarge)
+    }
+}
