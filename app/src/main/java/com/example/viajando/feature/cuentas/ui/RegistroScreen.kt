@@ -85,7 +85,6 @@ fun RegistroScreen(
             val guardando = estado == EstadoRegistro.Guardando
 
             ViajandoCard(modifier = Modifier.fillMaxWidth()) {
-                Text("Crear cuenta", style = MaterialTheme.typography.headlineSmall)
                 Text(
                     "Crea tu cuenta para guardar tus viajes y administrar tu perfil.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant

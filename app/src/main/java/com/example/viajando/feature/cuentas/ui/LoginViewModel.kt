@@ -24,7 +24,8 @@ sealed interface EstadoLogin {
     data class Autenticado(
         val usuario: Usuario,
         val aviso: String? = null,
-        val guardandoNombre: Boolean = false
+        val guardandoNombre: Boolean = false,
+        val actualizandoPerfil: Boolean = false,
     ) : EstadoLogin
 }
 
@@ -101,7 +102,7 @@ class LoginViewModel @Inject constructor(
 
     fun guardarNombre(nombre: String) {
         val actual = _estado.value as? EstadoLogin.Autenticado ?: return
-        if (actual.guardandoNombre) return
+        if (actual.guardandoNombre || actual.actualizandoPerfil) return
 
         val nombreLimpio = nombre.trim()
 
@@ -137,9 +138,27 @@ class LoginViewModel @Inject constructor(
         }
     }
 
+    fun actualizarPerfil() {
+        val actual = _estado.value as? EstadoLogin.Autenticado ?: return
+        if (actual.guardandoNombre || actual.actualizandoPerfil) return
+        _estado.value = actual.copy(actualizandoPerfil = true, aviso = null)
+
+        viewModelScope.launch {
+            _estado.value = try {
+                val usuario = repositorio.recuperarSesion()
+                if (usuario == null) EstadoLogin.Error("La sesión caducó. Inicia sesión nuevamente.")
+                else EstadoLogin.Autenticado(usuario = usuario)
+            } catch (e: IOException) {
+                actual.copy(aviso = e.message ?: "No se pudo actualizar tu perfil.")
+            } catch (e: GeneralSecurityException) {
+                actual.copy(aviso = "No se pudo consultar la sesión guardada.")
+            }
+        }
+    }
+
     fun cerrarSesion() {
         val actual = _estado.value as? EstadoLogin.Autenticado ?: return
-        if (actual.guardandoNombre) return
+        if (actual.guardandoNombre || actual.actualizandoPerfil) return
 
         _estado.value = EstadoLogin.Cerrando
 

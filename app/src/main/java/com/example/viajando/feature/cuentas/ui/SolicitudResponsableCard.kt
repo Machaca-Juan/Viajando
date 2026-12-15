@@ -16,10 +16,15 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.viajando.ui.components.ViajandoButton
 import com.example.viajando.ui.components.ViajandoOutlinedFieldColors
+import com.example.viajando.ui.components.ViajandoStatusChip
 import com.example.viajando.ui.theme.ViajandoEspacios
 
 @Composable
-fun SolicitudResponsableCard(viewModel: SolicitudResponsableViewModel) {
+fun SolicitudResponsableCard(
+    viewModel: SolicitudResponsableViewModel,
+    actualizandoPerfil: Boolean,
+    onActualizarPerfil: () -> Unit,
+) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     var motivo by rememberSaveable { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno)) {
@@ -29,35 +34,51 @@ fun SolicitudResponsableCard(viewModel: SolicitudResponsableViewModel) {
             EstadoSolicitudResponsable.Enviando -> Text("Enviando solicitud…")
             is EstadoSolicitudResponsable.Error -> {
                 Text(actual.mensaje, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = viewModel::cargar) { Text("Volver a consultar") }
             }
             is EstadoSolicitudResponsable.Lista -> {
-                val pendiente = actual.solicitudes.firstOrNull { it.estado == "PENDIENTE" }
-                if (pendiente != null) {
-                    Text("Tu solicitud está pendiente de revisión por el administrador.")
-                } else {
-                    actual.solicitudes.firstOrNull()?.let { ultima ->
-                        Text(if (ultima.estado == "APROBADA") "Tu solicitud fue aprobada. Cierra sesión y vuelve a ingresar para actualizar tu acceso."
-                        else if (ultima.estado == "RECHAZADA") "Tu última solicitud fue rechazada. Puedes enviar una nueva solicitud."
-                        else "Aún no tienes solicitudes.")
-                    } ?: Text("Solicita que el administrador habilite el modo negocio para tu cuenta.")
+                val ultima = actual.solicitudes.maxByOrNull { it.id }
+                when (ultima?.estado) {
+                    "PENDIENTE" -> {
+                        ViajandoStatusChip("Pendiente")
+                        Text("El administrador aún está revisando tu solicitud. Puedes volver a consultar su estado aquí.")
+                    }
+                    "APROBADA" -> {
+                        ViajandoStatusChip("Aprobada")
+                        Text("Actualiza el estado para comprobar si ya tienes acceso a Mis negocios. Si el acceso fue retirado, puedes enviar otra solicitud.")
+                    }
+                    "RECHAZADA" -> {
+                        ViajandoStatusChip("Rechazada")
+                        Text("Puedes explicar mejor tu negocio y enviar una nueva solicitud.")
+                    }
+                    else -> Text("Solicita acceso al modo negocio para administrar tus fichas.")
+                }
+                actual.aviso?.let { Text(it) }
+                if (ultima?.estado != "PENDIENTE") {
                     OutlinedTextField(
                         value = motivo,
                         onValueChange = { if (it.length <= 600) motivo = it },
                         label = { Text("Cuéntanos sobre tu negocio") },
                         minLines = 2,
+                        enabled = !actualizandoPerfil,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ViajandoOutlinedFieldColors(),
                     )
-                    actual.aviso?.let { Text(it) }
                     ViajandoButton(
                         texto = "Solicitar modo negocio",
                         onClick = { viewModel.solicitar(motivo) },
-                        enabled = motivo.trim().length >= 5,
+                        enabled = !actualizandoPerfil && motivo.trim().length >= 5,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
         }
+        val consultando = actualizandoPerfil || estado == EstadoSolicitudResponsable.Cargando
+        TextButton(
+            onClick = {
+                onActualizarPerfil()
+                viewModel.cargar()
+            },
+            enabled = !consultando && estado != EstadoSolicitudResponsable.Enviando,
+        ) { Text(if (consultando) "Actualizando estado…" else "Actualizar estado") }
     }
 }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.Icon
@@ -35,29 +36,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.viajando.feature.cuentas.model.Rol
+import com.example.viajando.ui.components.ViajandoBackButton
 import com.example.viajando.ui.components.ViajandoButton
 import com.example.viajando.ui.components.ViajandoCard
 import com.example.viajando.ui.components.ViajandoCardTipo
 import com.example.viajando.ui.components.ViajandoField
 import com.example.viajando.ui.components.ViajandoPageTitle
 import com.example.viajando.ui.components.ViajandoStatusChip
-import com.example.viajando.ui.components.ViajandoThemeButton
-import com.example.viajando.ui.theme.ModoApariencia
 import com.example.viajando.ui.theme.ViajandoEspacios
 
 @Composable
 fun PerfilScreen(
     sesion: EstadoLogin.Autenticado,
     onGuardarNombre: (String) -> Unit,
+    onActualizarPerfil: () -> Unit,
     onCerrarSesion: () -> Unit,
     onAdministrarUsuarios: () -> Unit,
     onCambiarModoNegocio: () -> Unit,
     solicitudResponsable: SolicitudResponsableViewModel,
     modoNegocio: Boolean = false,
-    modoApariencia: ModoApariencia,
-    onCambiarApariencia: (ModoApariencia) -> Unit,
 ) {
     val usuario = sesion.usuario
+    val ocupado = sesion.guardandoNombre || sesion.actualizandoPerfil
     var editandoNombre by rememberSaveable(usuario.id, usuario.nombre) { mutableStateOf(false) }
     var nombreEditado by rememberSaveable(usuario.id, usuario.nombre) { mutableStateOf(usuario.nombre) }
     val iniciales = rememberSaveable(usuario.nombre) {
@@ -71,9 +71,7 @@ fun PerfilScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize().imePadding()) {
-        ViajandoPageTitle("Mi perfil") {
-            ViajandoThemeButton(modoApariencia, onCambiarApariencia)
-        }
+        ViajandoPageTitle("Mi perfil", icono = Icons.Outlined.Person)
 
         Column(
             modifier = Modifier.fillMaxWidth()
@@ -116,14 +114,14 @@ fun PerfilScreen(
                         value = nombreEditado,
                         onValueChange = { nombreEditado = it },
                         label = "Nombre",
-                        enabled = !sesion.guardandoNombre,
+                        enabled = !ocupado,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     ViajandoButton(
                         texto = if (sesion.guardandoNombre) "Guardando…" else "Guardar cambios",
                         onClick = { onGuardarNombre(nombreEditado) },
                         enabled = nombreEditado.isNotBlank() && nombreEditado.trim() != usuario.nombre &&
-                            !sesion.guardandoNombre,
+                            !ocupado,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     TextButton(
@@ -134,7 +132,7 @@ fun PerfilScreen(
                         enabled = !sesion.guardandoNombre,
                     ) { Text("Cancelar") }
                 } else {
-                    TextButton(onClick = { editandoNombre = true }) {
+                    TextButton(onClick = { editandoNombre = true }, enabled = !ocupado) {
                         Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(ViajandoEspacios.pequeno))
                         Text("Editar nombre")
@@ -145,17 +143,29 @@ fun PerfilScreen(
 
             when (usuario.rol) {
                 Rol.USUARIO -> ViajandoCard(tipo = ViajandoCardTipo.DESTACADA) {
-                    SolicitudResponsableCard(solicitudResponsable)
+                    SolicitudResponsableCard(
+                        viewModel = solicitudResponsable,
+                        actualizandoPerfil = ocupado,
+                        onActualizarPerfil = onActualizarPerfil,
+                    )
                 }
-                Rol.RESPONSABLE_NEGOCIO -> ViajandoButton(
-                    texto = if (modoNegocio) "Volver al modo viajero" else "Gestionar mis negocios",
-                    onClick = onCambiarModoNegocio,
-                    enabled = !sesion.guardandoNombre,
-                    modifier = Modifier.fillMaxWidth(),
-                    icono = Icons.Outlined.Storefront,
-                )
+                Rol.RESPONSABLE_NEGOCIO -> if (modoNegocio) {
+                    ViajandoBackButton(
+                        texto = "Volver al modo viajero",
+                        onClick = onCambiarModoNegocio,
+                        enabled = !sesion.guardandoNombre,
+                    )
+                } else {
+                    ViajandoButton(
+                        texto = "Gestionar mis negocios",
+                        onClick = onCambiarModoNegocio,
+                        enabled = !sesion.guardandoNombre,
+                        modifier = Modifier.fillMaxWidth(),
+                        icono = Icons.Outlined.Storefront,
+                    )
+                }
                 Rol.ADMINISTRADOR -> ViajandoButton(
-                    texto = "Administrar usuarios",
+                    texto = "Administrar usuarios y negocios",
                     onClick = onAdministrarUsuarios,
                     enabled = !sesion.guardandoNombre,
                     modifier = Modifier.fillMaxWidth(),
@@ -164,7 +174,7 @@ fun PerfilScreen(
 
             TextButton(
                 onClick = onCerrarSesion,
-                enabled = !sesion.guardandoNombre,
+                enabled = !ocupado,
                 modifier = Modifier.align(Alignment.Start),
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
             ) {

@@ -51,9 +51,10 @@ class SolicitudResponsableViewModel @Inject constructor(private val repositorio:
         _estado.value = EstadoSolicitudResponsable.Enviando
         viewModelScope.launch {
             try {
-                repositorio.solicitarRolResponsable(texto)
+                val creada = repositorio.solicitarRolResponsable(texto)
                 _estado.value = EstadoSolicitudResponsable.Lista(
-                    repositorio.listarMisSolicitudes(), "Solicitud enviada al administrador."
+                    listOf(SolicitudResponse(creada.id, texto, creada.estado, creado = null)) + actual.solicitudes,
+                    "Solicitud enviada al administrador.",
                 )
             } catch (e: IOException) {
                 _estado.value = EstadoSolicitudResponsable.Lista(

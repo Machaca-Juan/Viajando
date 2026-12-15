@@ -2,14 +2,15 @@ package com.example.viajando.feature.cuentas.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.example.viajando.ui.theme.ModoApariencia
+import com.example.viajando.ui.components.ViajandoBackButton
+import com.example.viajando.ui.components.ViajandoPageTitle
+import com.example.viajando.ui.theme.ViajandoEspacios
 
 @Composable
 fun CuentasScreen(
@@ -17,11 +18,8 @@ fun CuentasScreen(
     onAdministrarUsuarios: () -> Unit,
     onCambiarModoNegocio: () -> Unit,
     modoNegocio: Boolean = false,
-    modoApariencia: ModoApariencia,
-    onCambiarApariencia: (ModoApariencia) -> Unit
 ) {
     val registro = hiltViewModel<RegistroViewModel>()
-    val solicitudResponsable = hiltViewModel<SolicitudResponsableViewModel>()
     val recuperarCuenta = hiltViewModel<RecuperarCuentaViewModel>()
     var mostrarRegistro by rememberSaveable { mutableStateOf(false) }
 
@@ -34,12 +32,16 @@ fun CuentasScreen(
         }
 
         Column {
-            TextButton(
+            ViajandoPageTitle("Crear cuenta")
+            ViajandoBackButton(
+                texto = "Volver al inicio de sesión",
                 onClick = { mostrarRegistro = false },
-                enabled = !guardando
-            ) {
-                Text("Volver al inicio de sesión")
-            }
+                enabled = !guardando,
+                modifier = Modifier.padding(
+                    horizontal = ViajandoEspacios.pantalla,
+                    vertical = ViajandoEspacios.pequeno,
+                ),
+            )
             RegistroScreen(
                 viewModel = registro,
                 onContinuar = { usuario ->
@@ -57,11 +59,8 @@ fun CuentasScreen(
             },
             onAdministrarUsuarios = onAdministrarUsuarios,
             onCambiarModoNegocio = onCambiarModoNegocio,
-            solicitudResponsable = solicitudResponsable,
             recuperarCuenta = recuperarCuenta,
             modoNegocio = modoNegocio,
-            modoApariencia = modoApariencia,
-            onCambiarApariencia = onCambiarApariencia
         )
     }
 }

@@ -9,9 +9,11 @@ import com.example.viajando.feature.cuentas.data.UsuarioRepository
 import com.example.viajando.feature.cuentas.data.remote.dto.CategoriaResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.NegocioRequest
 import com.example.viajando.feature.cuentas.data.remote.dto.NegocioResponse
+import com.example.viajando.feature.cuentas.model.CoordenadasNegocio
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.IOException
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -28,7 +30,8 @@ sealed interface EstadoMisNegocios {
         val negocio: NegocioResponse?,
         val categorias: List<CategoriaResponse>,
         val guardando: Boolean = false,
-        val error: String? = null
+        val error: String? = null,
+        val vistaPrevia: NegocioRequest? = null,
     ) : EstadoMisNegocios
 }
 
@@ -72,7 +75,7 @@ class MisNegociosViewModel @Inject constructor(private val repositorio: UsuarioR
         if (!form.guardando) cargarLista()
     }
 
-    fun guardar(
+    fun prepararVistaPrevia(
         nombre: String,
         categoriaId: Long?,
         descripcion: String,
@@ -89,9 +92,10 @@ class MisNegociosViewModel @Inject constructor(private val repositorio: UsuarioR
         val form = _estado.value as? EstadoMisNegocios.Formulario ?: return
         if (form.guardando) return
 
-        val lat = latitud.trim().replace(',', '.').toDoubleOrNull()
-        val lon = longitud.trim().replace(',', '.').toDoubleOrNull()
+        val coordenadas = CoordenadasNegocio.desdeTexto(latitud, longitud)
         val precioLimpio = precio.trim().replace(',', '.')
+        val foto = fotoUrl.trim()
+        val enlace = foto.toHttpUrlOrNull()
         val centimos = if (precioLimpio.isEmpty()) null else runCatching {
             BigDecimal(precioLimpio).setScale(2, RoundingMode.UNNECESSARY)
                 .movePointRight(2).longValueExact()
@@ -99,25 +103,26 @@ class MisNegociosViewModel @Inject constructor(private val repositorio: UsuarioR
         val error = when {
             nombre.isBlank() -> "Escribe el nombre del negocio."
             nombre.trim().length > 140 -> "El nombre no puede superar 140 caracteres."
-            categoriaId == null -> "Selecciona una categoría."
+            categoriaId == null || form.categorias.none { it.id == categoriaId } -> "Selecciona una categoría."
             descripcion.isBlank() -> "Escribe una descripción."
             descripcion.trim().length > 2000 -> "La descripción no puede superar 2000 caracteres."
             direccion.isBlank() -> "Escribe la dirección."
             direccion.trim().length > 200 -> "La dirección no puede superar 200 caracteres."
             zona.isBlank() -> "Escribe la zona o distrito."
             zona.trim().length > 100 -> "La zona no puede superar 100 caracteres."
-            lat == null || lat !in -90.0..90.0 -> "Escribe una latitud válida entre -90 y 90."
-            lon == null || lon !in -180.0..180.0 -> "Escribe una longitud válida entre -180 y 180."
+            coordenadas == null -> "Confirma el pin en el mapa o escribe coordenadas válidas en Ubicación avanzada."
             precioLimpio.isNotEmpty() && centimos == null -> "El precio debe tener máximo dos decimales."
             centimos != null && centimos < 0 -> "El precio no puede ser negativo."
             centimos != null && centimos > Int.MAX_VALUE -> "El precio ingresado es demasiado alto."
-            precioLimpio.isNotEmpty() && unidadPrecio.isBlank() -> "Selecciona la unidad del precio."
+            centimos != null && unidadPrecio !in listOf("PERSONA", "NOCHE", "CONSUMO", "ENTRADA") ->
+                "Selecciona la unidad del precio."
             horario.isBlank() -> "Escribe el horario de atención."
             horario.trim().length > 200 -> "El horario no puede superar 200 caracteres."
             contacto.isBlank() -> "Escribe un dato de contacto."
             contacto.trim().length > 150 -> "El contacto no puede superar 150 caracteres."
-            fotoUrl.isNotBlank() && (!android.util.Patterns.WEB_URL.matcher(fotoUrl.trim()).matches() || fotoUrl.trim().length > 800) ->
-                "Ingresa una URL válida para la foto (máximo 800 caracteres)."
+            foto.isNotEmpty() && (foto.length > 800 || enlace == null || !enlace.isHttps ||
+                enlace.username.isNotEmpty() || enlace.password.isNotEmpty()) ->
+                "Ingresa un enlace HTTPS público para la foto (máximo 800 caracteres)."
             else -> null
         }
         if (error != null) {
@@ -128,11 +133,24 @@ class MisNegociosViewModel @Inject constructor(private val repositorio: UsuarioR
         val solicitud = NegocioRequest(
             nombre = nombre.trim(), categoriaId = categoriaId!!,
             descripcion = descripcion.trim(), direccion = direccion.trim(), zona = zona.trim(),
-            latitud = lat!!, longitud = lon!!, precioCentimos = centimos,
+            latitud = coordenadas!!.latitud, longitud = coordenadas.longitud, precioCentimos = centimos,
             unidadPrecio = if (centimos == null) null else unidadPrecio,
             horario = horario.trim(), contacto = contacto.trim(),
-            fotoUrl = fotoUrl.trim().ifBlank { null }
+            fotoUrl = foto.ifBlank { null }
         )
+        _estado.value = form.copy(vistaPrevia = solicitud, error = null)
+    }
+
+    fun volverAEditar() {
+        val form = _estado.value as? EstadoMisNegocios.Formulario ?: return
+        if (!form.guardando) _estado.value = form.copy(vistaPrevia = null, error = null)
+    }
+
+    fun confirmarEnvio() {
+        val form = _estado.value as? EstadoMisNegocios.Formulario ?: return
+        val solicitud = form.vistaPrevia ?: return
+        if (form.guardando) return
+
         _estado.value = form.copy(guardando = true, error = null)
         viewModelScope.launch {
             try {

@@ -77,7 +77,10 @@ data class NegocioResponse(
     val contacto: String?,
     val fotoUrl: String?,
     val estado: String,
-    val categoria: String?
+    val categoria: String?,
+    val tipo: String,
+    val responsableId: Long?,
+    val motivoRechazo: String? = null,
 )
 
 data class SolicitudResponsableRequest(val motivo: String)
@@ -101,7 +104,8 @@ data class SolicitudAdminResponse(
 
 data class ResolverSolicitudRequest(val estado: String)
 
-data class PublicacionLugarRequest(val estado: String)
+data class PublicacionLugarRequest(val estado: String, val motivoRechazo: String? = null)
+data class PublicacionLugarResponse(val estado: String, val motivoRechazo: String?)
 
 data class RecuperarCuentaRequest(
     val correo: String,

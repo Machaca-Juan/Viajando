@@ -14,15 +14,21 @@ import com.example.viajando.feature.cuentas.data.remote.dto.CategoriaResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.NegocioRequest
 import com.example.viajando.feature.cuentas.data.remote.dto.NegocioResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudResponsableRequest
+import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudResponsableResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudAdminResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.ResolverSolicitudRequest
 import com.example.viajando.feature.cuentas.data.remote.dto.RecuperarCuentaRequest
 import com.example.viajando.feature.cuentas.data.remote.dto.PublicacionLugarRequest
+import com.example.viajando.feature.cuentas.data.remote.dto.PublicacionLugarResponse
 import com.example.viajando.feature.cuentas.data.remote.ActualizarRolRequest
+import com.example.viajando.feature.explorar.data.CatalogoRepository
 import com.google.gson.Gson
 import java.io.IOException
 import javax.inject.Inject
+import retrofit2.Response
+
+private const val TAMANO_PAGINA_ADMIN = 100
 
 data class ResultadoRegistro(
     val codigoRecuperacion: String,
@@ -31,7 +37,8 @@ data class ResultadoRegistro(
 
 class UsuarioRepository @Inject constructor(
     private val sesionLocal: SesionLocal,
-    private val cuentasApi: CuentasApi
+    private val cuentasApi: CuentasApi,
+    private val catalogo: CatalogoRepository,
 ) {
 
     suspend fun listarCategorias(): List<CategoriaResponse> {
@@ -57,16 +64,18 @@ class UsuarioRepository @Inject constructor(
         }
         comprobarAutorizacion(respuesta.code())
         if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+        if (negocioId != null) catalogo.invalidarCatalogo()
         return respuesta.body() ?: throw IOException("La API devolvió una respuesta vacía.")
     }
 
-    suspend fun solicitarRolResponsable(motivo: String) {
+    suspend fun solicitarRolResponsable(motivo: String): SolicitudResponsableResponse {
         val token = tokenActivo()
         val respuesta = cuentasApi.solicitarRolResponsable(
             "Bearer $token", SolicitudResponsableRequest(motivo.trim())
         )
         comprobarAutorizacion(respuesta.code())
         if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+        return respuesta.body() ?: throw IOException("La API devolvió una solicitud vacía.")
     }
 
     suspend fun listarMisSolicitudes(): List<SolicitudResponse> {
@@ -85,22 +94,23 @@ class UsuarioRepository @Inject constructor(
         return respuesta.body().orEmpty()
     }
 
-    suspend fun listarFichasPendientesParaAdministrador(): List<NegocioResponse> {
+    suspend fun listarFichasParaAdministrador(): List<NegocioResponse> {
         val token = tokenActivo()
-        val respuesta = cuentasApi.listarFichasPendientes("Bearer $token")
-        comprobarAutorizacion(respuesta.code())
-        if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
-        return respuesta.body().orEmpty()
+        return paginarParaAdministrador { limite, offset ->
+            cuentasApi.listarFichasAdministrador("Bearer $token", limite, offset)
+        }
     }
 
-    suspend fun resolverRevisionDeFicha(id: Long, publicar: Boolean) {
+    suspend fun resolverRevisionDeFicha(id: Long, publicar: Boolean, motivo: String?): PublicacionLugarResponse {
         val token = tokenActivo()
         val estado = if (publicar) "PUBLICADO" else "RECHAZADO"
         val respuesta = cuentasApi.actualizarPublicacionLugar(
-            "Bearer $token", id, PublicacionLugarRequest(estado)
+            "Bearer $token", id, PublicacionLugarRequest(estado, motivo)
         )
         comprobarAutorizacion(respuesta.code())
         if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+        catalogo.invalidarCatalogo()
+        return respuesta.body() ?: throw IOException("La API devolvió una revisión vacía.")
     }
 
     suspend fun resolverSolicitudResponsable(id: Long, aprobada: Boolean) {
@@ -221,14 +231,25 @@ class UsuarioRepository @Inject constructor(
     }
 
     suspend fun listarUsuariosParaAdministrador(): List<Usuario> {
-        val token = sesionLocal.leerToken() ?: throw IOException("Inicia sesión nuevamente.")
-        val respuesta = cuentasApi.listarUsuariosAdministrador("Bearer $token")
-        if (respuesta.code() == 401) {
-            sesionLocal.borrar()
-            throw IOException("La sesión caducó. Inicia sesión nuevamente.")
+        val token = tokenActivo()
+        return paginarParaAdministrador { limite, offset ->
+            cuentasApi.listarUsuariosAdministrador("Bearer $token", limite, offset)
+        }.map { it.aModelo() }
+    }
+
+    private suspend fun <T> paginarParaAdministrador(
+        cargar: suspend (limite: Int, offset: Int) -> Response<List<T>>,
+    ): List<T> = buildList {
+        var offset = 0
+        while (true) {
+            val respuesta = cargar(TAMANO_PAGINA_ADMIN, offset)
+            comprobarAutorizacion(respuesta.code())
+            if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+            val pagina = respuesta.body() ?: throw IOException("La API devolvió una lista vacía.")
+            addAll(pagina)
+            if (pagina.size < TAMANO_PAGINA_ADMIN) break
+            offset += pagina.size
         }
-        if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
-        return respuesta.body().orEmpty().map { it.aModelo() }
     }
 
     suspend fun cambiarRolDeUsuario(id: Long, rol: Rol): Rol {

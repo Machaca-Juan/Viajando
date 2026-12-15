@@ -37,13 +37,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.example.viajando.feature.cuentas.model.Rol
 import com.example.viajando.ui.components.ViajandoButton
 import com.example.viajando.ui.components.ViajandoCard
 import com.example.viajando.ui.components.ViajandoField
 import com.example.viajando.ui.components.ViajandoOutlinedFieldColors
 import com.example.viajando.ui.components.ViajandoPageTitle
-import com.example.viajando.ui.components.ViajandoThemeButton
-import com.example.viajando.ui.theme.ModoApariencia
 import com.example.viajando.ui.theme.ViajandoEspacios
 
 @Composable
@@ -52,35 +52,41 @@ fun LoginScreen(
     onCrearCuenta: () -> Unit,
     onAdministrarUsuarios: () -> Unit,
     onCambiarModoNegocio: () -> Unit,
-    solicitudResponsable: SolicitudResponsableViewModel,
     recuperarCuenta: RecuperarCuentaViewModel,
     modoNegocio: Boolean = false,
-    modoApariencia: ModoApariencia,
-    onCambiarApariencia: (ModoApariencia) -> Unit,
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     var mostrandoRecuperacion by rememberSaveable { mutableStateOf(false) }
 
     val sesion = estado as? EstadoLogin.Autenticado
     if (sesion != null) {
-        LaunchedEffect(sesion.usuario.id) { solicitudResponsable.cargar() }
+        val solicitudResponsable = hiltViewModel<SolicitudResponsableViewModel>(
+            key = "solicitud-responsable-${sesion.usuario.id}",
+        )
+        LaunchedEffect(sesion.usuario.id) {
+            if (sesion.usuario.rol == Rol.USUARIO) {
+                viewModel.actualizarPerfil()
+                solicitudResponsable.cargar()
+            }
+        }
         PerfilScreen(
             sesion = sesion,
             onGuardarNombre = viewModel::guardarNombre,
+            onActualizarPerfil = viewModel::actualizarPerfil,
             onCerrarSesion = viewModel::cerrarSesion,
             onAdministrarUsuarios = onAdministrarUsuarios,
             onCambiarModoNegocio = onCambiarModoNegocio,
             solicitudResponsable = solicitudResponsable,
             modoNegocio = modoNegocio,
-            modoApariencia = modoApariencia,
-            onCambiarApariencia = onCambiarApariencia,
         )
         return
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        ViajandoPageTitle("Viajando", icono = Icons.Outlined.Explore) {
-            ViajandoThemeButton(modoApariencia, onCambiarApariencia)
+        if (mostrandoRecuperacion) {
+            ViajandoPageTitle("Recuperar cuenta")
+        } else {
+            ViajandoPageTitle("Viajando", icono = Icons.Outlined.Explore)
         }
 
         when {

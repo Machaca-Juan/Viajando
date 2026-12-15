@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.viajando.ui.components.ViajandoBackButton
 import com.example.viajando.ui.components.ViajandoButton
 import com.example.viajando.ui.components.ViajandoButtonAcento
 import com.example.viajando.ui.components.ViajandoStatusChip
@@ -26,7 +27,21 @@ fun MisNegociosScreen(
     val actual = estado
 
     if (actual is EstadoMisNegocios.Formulario) {
-        NegocioFormulario(actual, viewModel::guardar, viewModel::cancelar)
+        Column(modifier = Modifier.fillMaxSize()) {
+            val titulo = when {
+                actual.vistaPrevia != null -> "Vista previa del negocio"
+                actual.negocio == null -> "Nuevo negocio"
+                else -> "Editar negocio"
+            }
+            ViajandoPageTitle(titulo)
+            NegocioFormulario(
+                form = actual,
+                onPrepararVistaPrevia = viewModel::prepararVistaPrevia,
+                onVolverAEditar = viewModel::volverAEditar,
+                onConfirmarEnvio = viewModel::confirmarEnvio,
+                onCancelar = viewModel::cancelar,
+            )
+        }
         return
     }
 
@@ -38,7 +53,7 @@ fun MisNegociosScreen(
             modifier = Modifier.fillMaxSize().padding(ViajandoEspacios.pantalla),
             verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.contenido)
         ) {
-            TextButton(onClick = onVolver) { Text("Volver al perfil") }
+            ViajandoBackButton(texto = "Volver al perfil", onClick = onVolver)
             Text(
                 "Administra tus fichas y revisa su estado de publicación.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -51,11 +66,14 @@ fun MisNegociosScreen(
                 Text(actual.mensaje, color = MaterialTheme.colorScheme.error)
 
             is EstadoMisNegocios.Lista -> {
-                ViajandoButton(
-                    texto = "Nuevo negocio",
-                    onClick = viewModel::nuevo,
-                    acento = ViajandoButtonAcento.TURQUESA,
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno)) {
+                    ViajandoButton(
+                        texto = "Nuevo negocio",
+                        onClick = viewModel::nuevo,
+                        acento = ViajandoButtonAcento.TURQUESA,
+                    )
+                    TextButton(onClick = viewModel::cargarLista) { Text("Actualizar") }
+                }
 
                 if (actual.negocios.isEmpty()) {
                     Text("Todavía no tienes negocios. Crea el primero.")
@@ -78,8 +96,15 @@ fun MisNegociosScreen(
                                 ViajandoStatusChip(
                                     negocio.estado.lowercase().replaceFirstChar { it.uppercase() }
                                 )
+                                if (negocio.estado == "RECHAZADO") {
+                                    Text(
+                                        negocio.motivoRechazo?.let { "Qué corregir: $it" }
+                                            ?: "Esta ficha se rechazó sin un motivo registrado.",
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
                                 TextButton(onClick = { viewModel.editar(negocio.id) }) {
-                                    Text("Editar")
+                                    Text(if (negocio.estado == "RECHAZADO") "Corregir ficha" else "Editar")
                                 }
                             }
                         }

@@ -10,13 +10,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.SideEffect
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.example.viajando.navigation.AppNavHost
 import com.example.viajando.ui.components.ViajandoSplashScreen
 import com.example.viajando.ui.theme.ModoApariencia
 import com.example.viajando.ui.theme.PreferenciaApariencia
 import com.example.viajando.ui.theme.ViajandoTheme
+import com.example.viajando.ui.theme.esOscuro
 import dagger.hilt.android.AndroidEntryPoint
 import androidx.lifecycle.lifecycleScope
 import androidx.core.view.WindowCompat
@@ -33,18 +33,19 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val modo by preferenciaApariencia.modo.collectAsState(initial = ModoApariencia.SISTEMA)
-            val temaOscuro = when (modo) {
-                ModoApariencia.SISTEMA -> isSystemInDarkTheme()
-                ModoApariencia.CLARO -> false
-                ModoApariencia.OSCURO -> true
-            }
+            val temaOscuro = modo.esOscuro()
             SideEffect {
                 WindowCompat.getInsetsController(window, window.decorView).apply {
                     isAppearanceLightStatusBars = !temaOscuro
                     isAppearanceLightNavigationBars = !temaOscuro
                 }
             }
-            ViajandoTheme(modoApariencia = modo) {
+            ViajandoTheme(
+                modoApariencia = modo,
+                onCambiarApariencia = { nuevoModo ->
+                    lifecycleScope.launch { preferenciaApariencia.guardar(nuevoModo) }
+                },
+            ) {
                 var mostrandoInicio by rememberSaveable { mutableStateOf(true) }
                 LaunchedEffect(Unit) {
                     delay(1100)
@@ -54,12 +55,7 @@ class MainActivity : ComponentActivity() {
                 if (mostrandoInicio) {
                     ViajandoSplashScreen()
                 } else {
-                    AppNavHost(
-                        modoApariencia = modo,
-                        onCambiarApariencia = { nuevoModo ->
-                            lifecycleScope.launch { preferenciaApariencia.guardar(nuevoModo) }
-                        }
-                    )
+                    AppNavHost()
                 }
             }
         }

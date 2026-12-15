@@ -16,7 +16,7 @@ El turquesa identifica las acciones de viaje, la selección de Explorar y Viaje 
 
 ## Tema claro, oscuro y botón de cambio
 
-El modo de apariencia se guarda en el dispositivo con `PreferenciaApariencia`. El botón de sol/luna está en la esquina superior derecha del perfil y del inicio de sesión. El tema Sistema sigue la apariencia del teléfono hasta que el usuario pulsa el botón.
+El modo de apariencia se guarda en el dispositivo con `PreferenciaApariencia`. Las pantallas con `ViajandoPageTitle` muestran el botón de sol/luna arriba a la derecha. El cambio se aplica a toda la app. Al instalarla, se usa el tema del dispositivo hasta que el usuario elija claro u oscuro.
 
 ## Componentes compartidos
 

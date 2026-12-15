@@ -6,6 +6,9 @@ import com.example.viajando.feature.explorar.model.Lugar
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 class CatalogoException(mensaje: String) : Exception(mensaje)
 
@@ -15,14 +18,26 @@ private const val VIGENCIA_CACHE_MS = 5 * 60 * 1000L
 class CatalogoRepository @Inject constructor(
     private val api: CatalogoApi,
 ) {
-    // Guarda el catálogo unos minutos: volver a Explorar o abrir una ficha no repite la consulta.
-    private var cache: List<Lugar>? = null
-    private var cacheDesde = 0L
+    private data class Cache(val lugares: List<Lugar>, val desde: Long)
 
-    private fun cacheVigente(): List<Lugar>? =
-        cache?.takeIf { System.currentTimeMillis() - cacheDesde < VIGENCIA_CACHE_MS }
+    private val bloqueoCache = Any()
+    private var cache: Cache? = null
+    private val _revision = MutableStateFlow(0L)
+    val revision = _revision.asStateFlow()
+
+    fun invalidarCatalogo() {
+        synchronized(bloqueoCache) {
+            cache = null
+            _revision.update { it + 1 }
+        }
+    }
+
+    private fun cacheVigente(): List<Lugar>? = synchronized(bloqueoCache) {
+        cache?.takeIf { System.currentTimeMillis() - it.desde < VIGENCIA_CACHE_MS }?.lugares
+    }
 
     suspend fun listarLugares(): Result<List<Lugar>> {
+        val revisionConsulta = revision.value
         cacheVigente()?.let { return Result.success(it) }
         return llamar {
             val respuesta = api.listarLugares()
@@ -31,8 +46,12 @@ class CatalogoRepository @Inject constructor(
                 throw CatalogoException("No se pudo cargar el catálogo (código ${respuesta.code()}).")
             }
             cuerpo.mapNotNull { it.aLugar() }.also {
-                cache = it
-                cacheDesde = System.currentTimeMillis()
+                synchronized(bloqueoCache) {
+                    // Una consulta anterior a la publicación puede terminar después de ella.
+                    if (revisionConsulta == revision.value) {
+                        cache = Cache(it, System.currentTimeMillis())
+                    }
+                }
             }
         }
     }
