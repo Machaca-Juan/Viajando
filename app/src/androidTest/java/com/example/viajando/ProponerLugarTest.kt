@@ -69,6 +69,18 @@ class ProponerLugarTest {
         compose.onNodeWithText("San Román").performClick()
         compose.onNodeWithText("Seleccionar distrito").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText("Juliaca").performClick()
+        compose.onNodeWithText("Completar guía (opcional)").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction() and hasText("Altitud (m s. n. m.)"))
+            .performScrollTo().performTextReplacement("3820")
+        compose.onNodeWithText("Agregar actividad").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction() and hasText("Actividad 1"))
+            .performScrollTo().performTextReplacement("Caminar por la plaza")
+        compose.onNodeWithText("Agregar actividad").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction() and hasText("Actividad 2"))
+            .performScrollTo().performTextReplacement("Visitar la exposición")
+        compose.onNodeWithText("Agregar recomendación").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction() and hasText("Recomendación 1"))
+            .performScrollTo().performTextReplacement("Consultar el horario.")
         compose.onNodeWithText("Mostrar mi nombre cuando se publique").performScrollTo().performClick()
         compose.onNodeWithText("Enviar a revisión").performClick()
 
@@ -81,6 +93,9 @@ class ProponerLugarTest {
             assertEquals(2L, captura.categoriaId)
             assertEquals("2027-02-02", captura.fechaInicio)
             assertTrue(captura.mostrarCredito)
+            assertEquals("3820", captura.guia.altitudMetros)
+            assertEquals(listOf("Caminar por la plaza", "Visitar la exposición"), captura.guia.actividades.map { it.titulo })
+            assertEquals(listOf("Consultar el horario."), captura.guia.recomendaciones)
         }
     }
 

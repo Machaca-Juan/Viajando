@@ -1,8 +1,13 @@
 package com.example.viajando.feature.cuentas.ui
 
 import com.example.viajando.feature.cuentas.data.remote.dto.CategoriaResponse
+import com.example.viajando.feature.cuentas.data.remote.dto.GuiaAtractivoDto
+import com.example.viajando.feature.cuentas.data.serializarPropuesta
+import com.google.gson.JsonParser
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -45,4 +50,41 @@ class FormularioPropuestaLugarTest {
         assertNull(atractivo.fechaFin)
         assertEquals(false, atractivo.mostrarCredito)
     }
+    @Test
+    fun guardaLaGuiaEnOrdenYOmiteAdjuntosSinCambios() {
+        val guia = DatosGuiaAtractivo(
+            altitudMetros = "3820",
+            temperaturaMinC = "-5",
+            temperaturaMaxC = "16",
+            actividades = listOf(
+                DatosActividadGuia(titulo = " Visitar la plaza "),
+                DatosActividadGuia(titulo = "Recorrido", duracionMinutos = "40"),
+            ),
+            recomendaciones = listOf("Consultar horario.", "Revisar el acceso."),
+        )
+        val payload = JsonParser.parseString(serializarPropuesta(formulario.copy(guia = guia).solicitud(categorias))).asJsonObject
+        val guardada = payload.getAsJsonObject("guia")
+        assertEquals(3820, guardada.get("altitudMetros").asInt)
+        assertEquals(-5, guardada.get("temperaturaMinC").asInt)
+        assertEquals("Visitar la plaza", guardada.getAsJsonArray("actividades")[0].asJsonObject.get("titulo").asString)
+        assertEquals("Recorrido", guardada.getAsJsonArray("actividades")[1].asJsonObject.get("titulo").asString)
+        assertEquals("Revisar el acceso.", guardada.getAsJsonArray("recomendaciones")[1].asString)
+        assertFalse(payload.has("fotoAdjunta"))
+        assertFalse(payload.has("quitarFotoAdjunta"))
+        assertTrue(payload.get("fechaInicio").isJsonNull)
+    }
+
+    @Test
+    fun permiteLimpiarUnaGuiaYValidaElRangoYLasActividades() {
+        assertFalse(JsonParser.parseString(serializarPropuesta(formulario.solicitud(categorias))).asJsonObject.has("guia"))
+        assertEquals(GuiaAtractivoDto(), DatosGuiaAtractivo().solicitud(conservarVacia = true))
+        assertThrows(IllegalArgumentException::class.java) {
+            DatosGuiaAtractivo(temperaturaMinC = "20", temperaturaMaxC = "10").solicitud(conservarVacia = false)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            DatosGuiaAtractivo(actividades = listOf(DatosActividadGuia(descripcion = "Sala principal")))
+                .solicitud(conservarVacia = false)
+        }
+    }
+
 }

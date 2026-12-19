@@ -37,6 +37,15 @@ private const val TAMANO_PAGINA = 100
 private val jsonPropuestas = GsonBuilder().serializeNulls().create()
 private val tipoJson = "application/json".toMediaType()
 
+internal fun serializarPropuesta(solicitud: PropuestaLugarRequest): String {
+    // Las fechas nulas limpian valores anteriores. Los campos de adjuntos y guía se omiten si no se usan.
+    val datos = jsonPropuestas.toJsonTree(solicitud).asJsonObject
+    listOf("fotoAdjunta", "quitarFotoAdjunta", "distritoUbigeo", "guia").forEach { campo ->
+        if (datos.get(campo)?.isJsonNull == true) datos.remove(campo)
+    }
+    return jsonPropuestas.toJson(datos)
+}
+
 data class ResultadoRegistro(
     val codigoRecuperacion: String,
     val usuarioAutenticado: Usuario?
@@ -69,10 +78,16 @@ class UsuarioRepository @Inject constructor(
         }
     }
 
+    suspend fun obtenerMiPropuesta(id: Long): PropuestaLugarResponse {
+        val respuesta = cuentasApi.obtenerMiPropuesta("Bearer ${tokenActivo()}", id)
+        comprobarAutorizacion(respuesta.code())
+        if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+        return respuesta.body() ?: throw IOException("La API devolvió una propuesta vacía.")
+    }
+
     suspend fun guardarPropuesta(id: Long?, solicitud: PropuestaLugarRequest): PropuestaLugarResponse {
         val autorizacion = "Bearer ${tokenActivo()}"
-        // En el PUT, omitir las fechas significa conservarlas. El JSON debe poder enviarlas en null.
-        val cuerpo = jsonPropuestas.toJson(solicitud).toRequestBody(tipoJson)
+        val cuerpo = serializarPropuesta(solicitud).toRequestBody(tipoJson)
         val respuesta = if (id == null) cuentasApi.crearPropuesta(autorizacion, cuerpo)
             else cuentasApi.actualizarPropuesta(autorizacion, id, cuerpo)
         comprobarAutorizacion(respuesta.code())

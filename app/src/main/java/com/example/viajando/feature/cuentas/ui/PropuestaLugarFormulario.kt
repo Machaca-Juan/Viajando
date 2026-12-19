@@ -170,6 +170,12 @@ internal fun PropuestaLugarFormulario(
                 )
             }
 
+            GuiaAtractivoFormulario(
+                guia = formulario.guia,
+                onCambiar = { guia -> onCambiar { it.copy(guia = guia) } },
+                habilitado = habilitado,
+            )
+
             SeccionFicha("Crédito público", Icons.Outlined.Visibility, turquesa = true) {
                 Row(
                     modifier = Modifier.fillMaxWidth().toggleable(

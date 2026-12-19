@@ -93,6 +93,12 @@ interface CuentasApi {
         @Query("offset") offset: Int,
     ): Response<List<PropuestaLugarResponse>>
 
+    @GET("me/propuestas-lugares/{id}")
+    suspend fun obtenerMiPropuesta(
+        @Header("Authorization") autorizacion: String,
+        @Path("id") id: Long,
+    ): Response<PropuestaLugarResponse>
+
     @POST("me/propuestas-lugares")
     suspend fun crearPropuesta(
         @Header("Authorization") autorizacion: String,

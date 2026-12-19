@@ -50,6 +50,7 @@ data class FormularioPropuestaLugar(
     val fotoLocal: String? = null,
     val quitarFotoAdjunta: Boolean = false,
     val mostrarCredito: Boolean = original?.mostrarCredito == 1,
+    val guia: DatosGuiaAtractivo = DatosGuiaAtractivo.desde(original?.guia),
     val enviando: Boolean = false,
     val error: String? = null,
 )
@@ -96,19 +97,41 @@ class PropuestasLugarViewModel @Inject constructor(
         }
     }
 
-    fun nueva() = abrirFormulario(null)
-
-    fun editar(id: Long) {
-        val propuesta = _estado.value.propuestas.firstOrNull { it.id == id } ?: return
-        if (propuesta.estado == "PENDIENTE" || propuesta.estado == "RECHAZADO") abrirFormulario(propuesta)
-    }
-
-    private fun abrirFormulario(propuesta: PropuestaLugarResponse?) {
+    fun nueva() {
         _estado.update {
             if (it.cargando || it.formulario != null || it.categorias.isEmpty()) it
-            else it.copy(formulario = FormularioPropuestaLugar(original = propuesta), aviso = null)
+            else it.copy(formulario = FormularioPropuestaLugar(), aviso = null)
         }
     }
+
+    fun editar(id: Long) {
+        val actual = _estado.value
+        if (actual.cargando || actual.formulario != null || actual.categorias.isEmpty()) return
+        val propuesta = actual.propuestas.firstOrNull { it.id == id } ?: return
+        if (!propuesta.puedeEditar()) return
+        _estado.value = actual.copy(cargando = true, errorLista = null, aviso = null)
+        viewModelScope.launch {
+            try {
+                val detalle = repositorio.obtenerMiPropuesta(id)
+                _estado.update {
+                    it.copy(
+                        propuestas = it.propuestas.map { fila -> if (fila.id == id) detalle else fila },
+                        formulario = if (detalle.puedeEditar()) FormularioPropuestaLugar(original = detalle) else null,
+                        errorLista = if (detalle.puedeEditar()) null else "La propuesta ya fue publicada.",
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val mensaje = (e as? IOException)?.message ?: "No se pudo abrir la propuesta."
+                _estado.update { it.copy(errorLista = mensaje) }
+            } finally {
+                _estado.update { it.copy(cargando = false) }
+            }
+        }
+    }
+
+    private fun PropuestaLugarResponse.puedeEditar() = estado == "PENDIENTE" || estado == "RECHAZADO"
 
     fun volverAPropuestas() {
         _estado.update {
@@ -201,6 +224,7 @@ internal fun FormularioPropuestaLugar.solicitud(categorias: List<CategoriaRespon
         horario = horarioLimpio, contacto = contactoLimpio, fotoUrl = foto,
         quitarFotoAdjunta = true.takeIf { quitarFotoAdjunta },
         precioCentimos = original?.precioCentimos, unidadPrecio = original?.unidadPrecio,
+        guia = guia.solicitud(conservarVacia = original?.guia != null),
     )
 }
 
