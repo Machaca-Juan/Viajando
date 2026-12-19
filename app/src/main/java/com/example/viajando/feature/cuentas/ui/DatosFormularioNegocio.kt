@@ -44,4 +44,5 @@ data class DatosFormularioNegocio(
     val subtipo: String,
     val categoriaPersonalizada: String,
     val modalidad: String?,
+    val distritoUbigeo: String? = null,
 )

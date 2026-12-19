@@ -31,6 +31,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import com.example.viajando.feature.cuentas.data.remote.dto.CategoriaResponse
+import com.example.viajando.feature.ubicacion.EstadoUbigeos
+import com.example.viajando.feature.ubicacion.SelectorUbigeo
 import com.example.viajando.ui.components.ViajandoBackButton
 import com.example.viajando.ui.components.ViajandoButton
 import com.example.viajando.ui.components.ViajandoField
@@ -44,6 +46,8 @@ internal fun PropuestaLugarFormulario(
     onCambiar: ((FormularioPropuestaLugar) -> FormularioPropuestaLugar) -> Unit,
     onEnviar: () -> Unit,
     onVolver: () -> Unit,
+    ubigeos: EstadoUbigeos = EstadoUbigeos(),
+    onRecargarUbigeos: () -> Unit = {},
 ) {
     val esquema = MaterialTheme.colorScheme
     var procesandoFoto by remember { mutableStateOf(false) }
@@ -110,12 +114,26 @@ internal fun PropuestaLugarFormulario(
             }
 
             SeccionFicha("Ubicación", Icons.Outlined.Place, turquesa = true) {
+                SelectorUbigeo(
+                    estado = ubigeos,
+                    provinciaUbigeo = formulario.provinciaUbigeo,
+                    distritoUbigeo = formulario.distritoUbigeo,
+                    onProvincia = { provincia ->
+                        onCambiar {
+                            if (provincia == it.provinciaUbigeo) it
+                            else it.copy(provinciaUbigeo = provincia, distritoUbigeo = null)
+                        }
+                    },
+                    onDistrito = { distrito -> onCambiar { it.copy(distritoUbigeo = distrito) } },
+                    onReintentar = onRecargarUbigeos,
+                    habilitado = habilitado,
+                )
                 CampoPropuesta(
                     "Dirección", formulario.direccion, { valor -> onCambiar { it.copy(direccion = valor) } },
                     habilitado, esquema.tertiary,
                 )
                 CampoPropuesta(
-                    "Zona o distrito", formulario.zona, { valor -> onCambiar { it.copy(zona = valor) } },
+                    "Sector o referencia (opcional)", formulario.zona, { valor -> onCambiar { it.copy(zona = valor) } },
                     habilitado, esquema.tertiary,
                 )
                 UbicacionNegocio(

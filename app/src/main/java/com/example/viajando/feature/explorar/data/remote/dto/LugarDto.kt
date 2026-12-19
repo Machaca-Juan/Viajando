@@ -32,6 +32,8 @@ data class LugarDto(
     val categoria: String?,
     val promedio: Double?,
     val totalResenas: Int?,
+    val provincia: String? = null,
+    val distrito: String? = null,
 )
 
 /** Devuelve null si el lugar no es público o le faltan datos esenciales. */
@@ -60,5 +62,7 @@ fun LugarDto.aLugar(): Lugar? {
         modalidad = modalidad,
         promedio = promedio,
         totalResenas = totalResenas ?: 0,
+        provincia = provincia,
+        distrito = distrito,
     )
 }

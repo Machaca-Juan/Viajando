@@ -9,6 +9,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.text.Normalizer
@@ -21,6 +22,7 @@ data class ExplorarUiState(
     val busqueda: String = "",
     val tipo: TipoLugar? = null,
     val categoria: String? = null,
+    val avanzados: FiltrosAvanzados = FiltrosAvanzados(),
 ) {
     /** Categorías que realmente existen en el catálogo cargado. */
     val categorias: List<String>
@@ -37,7 +39,9 @@ data class ExplorarUiState(
                         (texto.isBlank() ||
                                 lugar.nombre.normalizar().contains(texto) ||
                                 lugar.categoria.normalizar().contains(texto) ||
-                                lugar.zona.normalizar().contains(texto))
+                                lugar.zona.normalizar().contains(texto) ||
+                                lugar.distrito.orEmpty().normalizar().contains(texto) ||
+                                lugar.provincia.orEmpty().normalizar().contains(texto))
             }
         }
 }
@@ -52,12 +56,14 @@ class ExplorarViewModel @Inject constructor(
 ) : ViewModel() {
     private val _estado = MutableStateFlow(ExplorarUiState())
     val estado = _estado.asStateFlow()
+    private val consulta = MutableStateFlow<Map<String, String>>(emptyMap())
 
     init {
         viewModelScope.launch {
-            repositorio.revision.collectLatest {
+            combine(repositorio.revision, consulta) { _, parametros -> parametros }.collectLatest { parametros ->
                 _estado.update { it.copy(cargando = true, error = null) }
-                repositorio.listarLugares()
+                val resultado = if (parametros.isEmpty()) repositorio.listarLugares() else repositorio.buscarLugares(parametros)
+                resultado
                     .onSuccess { lugares ->
                         _estado.update {
                             it.copy(
@@ -82,9 +88,27 @@ class ExplorarViewModel @Inject constructor(
 
     fun onBusqueda(texto: String) = _estado.update { it.copy(busqueda = texto) }
 
-    fun onTipo(tipo: TipoLugar?) = _estado.update {
-        if (it.tipo == tipo) it else it.copy(tipo = tipo, categoria = null)
+    fun onTipo(tipo: TipoLugar?) {
+        val actual = _estado.value
+        if (actual.tipo != tipo) aplicarFiltros(tipo, actual.avanzados.comunes())
     }
+
+    fun aplicarFiltros(tipo: TipoLugar?, filtros: FiltrosAvanzados) {
+        val parametros = filtros.parametros(tipo)
+        val actualizando = consulta.value != parametros
+        _estado.update {
+            it.copy(
+                tipo = tipo,
+                categoria = it.categoria.takeIf { _ -> it.tipo == tipo },
+                avanzados = filtros,
+                cargando = it.cargando || actualizando,
+                error = it.error.takeUnless { actualizando },
+            )
+        }
+        consulta.value = parametros
+    }
+
+    fun limpiarAvanzados() = aplicarFiltros(_estado.value.tipo, FiltrosAvanzados())
 
     fun onCategoria(categoria: String?) = _estado.update { it.copy(categoria = categoria) }
 }

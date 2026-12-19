@@ -3,12 +3,15 @@ package com.example.viajando.feature.explorar.data
 import com.example.viajando.feature.explorar.data.remote.CatalogoApi
 import com.example.viajando.feature.explorar.data.remote.dto.aLugar
 import com.example.viajando.feature.explorar.model.Lugar
+import com.example.viajando.feature.ubicacion.ProvinciaUbigeo
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class CatalogoException(mensaje: String) : Exception(mensaje)
 
@@ -22,6 +25,8 @@ class CatalogoRepository @Inject constructor(
 
     private val bloqueoCache = Any()
     private var cache: Cache? = null
+    private val bloqueoProvincias = Mutex()
+    private var provincias: List<ProvinciaUbigeo>? = null
     private val _revision = MutableStateFlow(0L)
     val revision = _revision.asStateFlow()
 
@@ -53,6 +58,34 @@ class CatalogoRepository @Inject constructor(
                     }
                 }
             }
+        }
+    }
+
+    suspend fun buscarLugares(filtros: Map<String, String>): Result<List<Lugar>> = llamar {
+        val limite = 100
+        val lugares = mutableListOf<Lugar>()
+        var offset = 0
+        do {
+            val respuesta = api.buscarLugares(filtros + mapOf("limite" to limite.toString(), "offset" to offset.toString()))
+            val pagina = respuesta.body()
+            if (!respuesta.isSuccessful || pagina == null) {
+                throw CatalogoException("No se pudo aplicar la búsqueda avanzada (código ${respuesta.code()}).")
+            }
+            lugares += pagina.mapNotNull { it.aLugar() }
+            offset += pagina.size
+        } while (pagina.size == limite)
+        lugares.distinctBy { it.id }
+    }
+
+    suspend fun listarProvincias(): Result<List<ProvinciaUbigeo>> = bloqueoProvincias.withLock {
+        provincias?.let { return@withLock Result.success(it) }
+        llamar {
+            val respuesta = api.listarProvincias()
+            val catalogo = respuesta.body()
+            if (!respuesta.isSuccessful || catalogo.isNullOrEmpty()) {
+                throw CatalogoException("No se pudieron cargar las provincias y los distritos.")
+            }
+            catalogo.also { provincias = it }
         }
     }
 

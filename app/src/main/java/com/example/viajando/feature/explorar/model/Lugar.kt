@@ -28,6 +28,8 @@ data class Lugar(
     val totalResenas: Int,
     val subtipo: String? = null,
     val modalidad: String? = null,
+    val provincia: String? = null,
+    val distrito: String? = null,
 ) {
     val estadoPrecio: EstadoPrecio
         get() = when {

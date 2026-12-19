@@ -25,16 +25,21 @@ import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.viajando.R
+import com.example.viajando.feature.ubicacion.UbigeosViewModel
 import com.example.viajando.feature.explorar.model.Lugar
 import com.example.viajando.feature.explorar.model.TipoLugar
 import com.example.viajando.ui.components.ViajandoButton
@@ -73,6 +79,22 @@ fun ExplorarScreen(
     viewModel: ExplorarViewModel = hiltViewModel(),
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
+    var mostrarFiltros by rememberSaveable { mutableStateOf(false) }
+    if (mostrarFiltros) {
+        val ubicaciones = hiltViewModel<UbigeosViewModel>()
+        val ubigeos by ubicaciones.estado.collectAsStateWithLifecycle()
+        FiltrosAvanzadosDialog(
+            tipoInicial = estado.tipo,
+            iniciales = estado.avanzados,
+            ubigeos = ubigeos,
+            onRecargarUbigeos = ubicaciones::cargar,
+            onCerrar = { mostrarFiltros = false },
+            onAplicar = { tipo, filtros ->
+                viewModel.aplicarFiltros(tipo, filtros)
+                mostrarFiltros = false
+            },
+        )
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         ViajandoPageTitle("Viajando", icono = Icons.Outlined.Explore)
@@ -110,9 +132,26 @@ fun ExplorarScreen(
                 ViajandoField(
                     value = estado.busqueda,
                     onValueChange = viewModel::onBusqueda,
-                    label = "Buscar por nombre, categoría o zona",
+                    label = "Buscar por nombre, categoría o ubicación",
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = { mostrarFiltros = true }) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Outlined.Tune, contentDescription = null)
+                            Text("Búsqueda avanzada")
+                        }
+                    }
+                    if (estado.avanzados.activo) {
+                        TextButton(onClick = viewModel::limpiarAvanzados) { Text("Quitar filtros") }
+                    }
+                }
             }
 
             if (estado.tipo != null && estado.categorias.isNotEmpty()) {
@@ -245,7 +284,8 @@ private fun TarjetaLugar(lugar: Lugar, onClick: () -> Unit) {
             ViajandoStatusChip(if (lugar.tipo == TipoLugar.NEGOCIO) "Negocio" else "Atractivo")
         }
         Text(
-            listOf(lugar.categoria, lugar.zona).filter { it.isNotBlank() }.joinToString(" · "),
+            listOfNotNull(lugar.categoria, lugar.distrito ?: lugar.zona, lugar.provincia)
+                .filter { it.isNotBlank() }.distinct().joinToString(" · "),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
