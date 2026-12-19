@@ -3,7 +3,9 @@ package com.example.viajando
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -27,7 +29,11 @@ class NegocioVistaPreviaTest {
 
     @Test
     fun laVistaPreviaConservaElNombreLaCategoriaYLaUnidadDeCobro() {
-        val categorias = listOf(CategoriaResponse(1, "Gastronomía"), CategoriaResponse(2, "Alojamiento"))
+        val categorias = listOf(
+            CategoriaResponse(1, "Hospedaje", admiteServicio = 1),
+            CategoriaResponse(2, "Otro", permitePersonalizada = 1, admiteBien = 1, admiteServicio = 1),
+            CategoriaResponse(3, "Productos envasados", admiteBien = 1),
+        )
         val ficha = NegocioRequest(
             nombre = "",
             categoriaId = 1,
@@ -48,12 +54,18 @@ class NegocioVistaPreviaTest {
             ViajandoTheme {
                 NegocioFormulario(
                     form = formulario,
-                    onPrepararVistaPrevia = { nombre, categoriaId, _, _, _, _, _, precio, unidad, _, _, _ ->
-                        assertEquals(1L, categoriaId)
-                        assertEquals("8", precio)
-                        assertEquals("CONSUMO", unidad)
+                    onPrepararVistaPrevia = { datos ->
+                        assertEquals(2L, datos.categoriaId)
+                        assertEquals("8", datos.precio)
+                        assertEquals("UNIDAD", datos.unidadPrecio)
+                        assertEquals("BIEN", datos.subtipo)
+                        assertEquals("Accesorios de viaje", datos.categoriaPersonalizada)
                         formulario = formulario.copy(
-                            vistaPrevia = ficha.copy(nombre = nombre, categoriaId = checkNotNull(categoriaId), unidadPrecio = unidad)
+                            vistaPrevia = ficha.copy(
+                                nombre = datos.nombre, categoriaId = checkNotNull(datos.categoriaId),
+                                unidadPrecio = datos.unidadPrecio, subtipo = datos.subtipo,
+                                categoriaPersonalizada = datos.categoriaPersonalizada,
+                            )
                         )
                     },
                     onVolverAEditar = { formulario = formulario.copy(vistaPrevia = null) },
@@ -65,20 +77,29 @@ class NegocioVistaPreviaTest {
 
         compose.onNode(hasSetTextAction() and hasText("Nombre del negocio")).performTextReplacement("Mi café")
         compose.onNodeWithText("Seleccionar categoría").performScrollTo().performClick()
-        compose.onNodeWithText("Gastronomía").performClick()
+        compose.onAllNodesWithText("Productos envasados").assertCountEquals(0)
+        compose.onNodeWithText("Hospedaje").performClick()
+        compose.onNodeWithText("Servicio").performScrollTo().performClick()
+        compose.onNodeWithText("Producto").performClick()
+        compose.onNodeWithText("Seleccionar categoría").performScrollTo().performClick()
+        compose.onAllNodesWithText("Hospedaje").assertCountEquals(0)
+        compose.onNodeWithText("Productos envasados").assertIsDisplayed()
+        compose.onNodeWithText("Otro").performClick()
+        compose.onNode(hasSetTextAction() and hasText("¿Qué producto ofreces?"))
+            .performScrollTo().performTextReplacement("Accesorios de viaje")
         compose.onNodeWithText("Ingresa un precio primero").performScrollTo().assertIsNotEnabled()
         compose.onNode(hasSetTextAction() and hasText("Precio en soles (opcional)"))
             .performScrollTo().performTextReplacement("8")
         compose.onNodeWithText("Seleccionar unidad").performScrollTo().performClick()
-        compose.onNodeWithText("Por consumo").performClick()
+        compose.onNodeWithText("Por unidad").performClick()
         compose.onNodeWithText("Ver vista previa").performClick()
         compose.onNodeWithText("Mi café").assertIsDisplayed()
-        compose.onNodeWithText("Precio: S/ 8.00 por consumo").assertIsDisplayed()
+        compose.onNodeWithText("Precio: S/ 8.00 por unidad").assertIsDisplayed()
         compose.runOnIdle { assertEquals(0, envios) }
 
         compose.onNodeWithText("Volver a editar").performScrollTo().performClick()
         compose.onNode(hasSetTextAction() and hasText("Mi café")).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Gastronomía").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Por consumo").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Otro").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Por unidad").performScrollTo().assertIsDisplayed()
     }
 }

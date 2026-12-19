@@ -46,6 +46,7 @@ internal fun UbicacionNegocio(
     onLatitud: (String) -> Unit,
     onLongitud: (String) -> Unit,
     habilitado: Boolean,
+    entidad: String = "negocio",
 ) {
     var mostrarMapa by rememberSaveable { mutableStateOf(false) }
     var usarUbicacionAlAbrir by rememberSaveable { mutableStateOf(false) }
@@ -65,7 +66,7 @@ internal fun UbicacionNegocio(
         val mensaje = when {
             punto != null -> "Ubicación seleccionada."
             hayCoordenadas -> "Revisa las coordenadas en Ubicación avanzada."
-            else -> "Marca la entrada de tu negocio."
+            else -> "Marca la ubicación del $entidad."
         }
         if (punto != null) {
             Surface(
@@ -158,6 +159,7 @@ internal fun UbicacionNegocio(
         SelectorUbicacionNegocio(
             puntoInicial = punto,
             usarUbicacionAlAbrir = usarUbicacionAlAbrir,
+            entidad = entidad,
             onCerrar = { mostrarMapa = false },
             onConfirmar = {
                 onLatitud(it.latitud.toString())

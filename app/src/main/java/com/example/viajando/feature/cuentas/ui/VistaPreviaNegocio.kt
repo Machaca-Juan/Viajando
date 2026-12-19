@@ -25,12 +25,15 @@ import com.example.viajando.ui.components.ViajandoButton
 import com.example.viajando.ui.components.ViajandoCard
 import com.example.viajando.ui.components.tipoTarjetaServicio
 import com.example.viajando.ui.theme.ViajandoEspacios
+import java.io.File
 import java.math.BigDecimal
 
 @Composable
 internal fun VistaPreviaNegocio(
     negocio: NegocioRequest,
     categoria: String?,
+    fotoLocal: String?,
+    fotoGuardada: Boolean,
     guardando: Boolean,
     error: String?,
     onConfirmar: () -> Unit,
@@ -43,7 +46,7 @@ internal fun VistaPreviaNegocio(
         verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.contenido),
     ) {
         ViajandoCard(modifier = Modifier.fillMaxWidth(), tipo = tipoTarjetaServicio(categoria)) {
-            negocio.fotoUrl?.let { foto ->
+            (fotoLocal?.let(::File) ?: negocio.fotoUrl)?.let { foto ->
                 SubcomposeAsyncImage(
                     model = foto,
                     contentDescription = "Foto de ${negocio.nombre}",
@@ -56,11 +59,12 @@ internal fun VistaPreviaNegocio(
                     },
                     error = {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("No se pudo cargar la foto. Revisa el enlace antes de enviar.")
+                            Text("No se pudo cargar la foto. Revisa la foto antes de enviar.")
                         }
                     },
                 )
             }
+            if (fotoGuardada && fotoLocal == null && negocio.fotoUrl == null) Text("Foto del teléfono guardada")
             Text(negocio.nombre, style = MaterialTheme.typography.headlineSmall)
             Text(listOfNotNull(categoria, negocio.zona).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(negocio.descripcion)
@@ -70,7 +74,8 @@ internal fun VistaPreviaNegocio(
         ViajandoCard(modifier = Modifier.fillMaxWidth()) {
             Text("Datos para el visitante", style = MaterialTheme.typography.titleMedium)
             Text("Precio: ${negocio.precioParaVistaPrevia()}")
-            Text("Horario: ${negocio.horario}")
+            negocio.horario?.let { Text("Horario: $it") }
+            modalidadesDeOferta(negocio.subtipo)[negocio.modalidad]?.let { Text(it) }
             Text("Contacto: ${negocio.contacto}")
         }
 
@@ -99,12 +104,6 @@ private fun NegocioRequest.precioParaVistaPrevia(): String {
     val centimos = precioCentimos ?: return "Sin precio indicado"
     if (centimos == 0L) return "Gratis"
     val monto = BigDecimal.valueOf(centimos, 2).toPlainString()
-    val unidad = when (unidadPrecio) {
-        "PERSONA" -> "por persona"
-        "NOCHE" -> "por noche"
-        "CONSUMO" -> "por consumo"
-        "ENTRADA" -> "por entrada"
-        else -> null
-    }
+    val unidad = etiquetaUnidadOferta(unidadPrecio)?.lowercase()
     return listOfNotNull("S/ $monto", unidad).joinToString(" ")
 }

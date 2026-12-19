@@ -24,7 +24,8 @@ data class ExplorarUiState(
 ) {
     /** Categorías que realmente existen en el catálogo cargado. */
     val categorias: List<String>
-        get() = lugares.map { it.categoria }.filter { it.isNotBlank() }.distinct().sorted()
+        get() = lugares.filter { tipo == null || it.tipo == tipo }
+            .map { it.categoria }.filter { it.isNotBlank() }.distinct().sorted()
 
     /** Lugares que cumplen la búsqueda y los filtros activos. */
     val visibles: List<Lugar>
@@ -81,7 +82,9 @@ class ExplorarViewModel @Inject constructor(
 
     fun onBusqueda(texto: String) = _estado.update { it.copy(busqueda = texto) }
 
-    fun onTipo(tipo: TipoLugar?) = _estado.update { it.copy(tipo = tipo) }
+    fun onTipo(tipo: TipoLugar?) = _estado.update {
+        if (it.tipo == tipo) it else it.copy(tipo = tipo, categoria = null)
+    }
 
     fun onCategoria(categoria: String?) = _estado.update { it.copy(categoria = categoria) }
 }

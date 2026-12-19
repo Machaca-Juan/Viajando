@@ -26,6 +26,8 @@ data class Lugar(
     val fotoUrl: String?,
     val promedio: Double?,
     val totalResenas: Int,
+    val subtipo: String? = null,
+    val modalidad: String? = null,
 ) {
     val estadoPrecio: EstadoPrecio
         get() = when {

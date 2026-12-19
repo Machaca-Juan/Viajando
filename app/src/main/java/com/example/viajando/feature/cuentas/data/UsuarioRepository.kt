@@ -13,6 +13,8 @@ import com.example.viajando.feature.cuentas.data.remote.dto.CrearCuentaRequest
 import com.example.viajando.feature.cuentas.data.remote.dto.CategoriaResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.NegocioRequest
 import com.example.viajando.feature.cuentas.data.remote.dto.NegocioResponse
+import com.example.viajando.feature.cuentas.data.remote.dto.PropuestaLugarRequest
+import com.example.viajando.feature.cuentas.data.remote.dto.PropuestaLugarResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudResponsableRequest
 import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudResponsableResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudResponse
@@ -24,11 +26,16 @@ import com.example.viajando.feature.cuentas.data.remote.dto.PublicacionLugarResp
 import com.example.viajando.feature.cuentas.data.remote.ActualizarRolRequest
 import com.example.viajando.feature.explorar.data.CatalogoRepository
 import com.google.gson.Gson
+import com.google.gson.GsonBuilder
 import java.io.IOException
 import javax.inject.Inject
 import retrofit2.Response
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 
-private const val TAMANO_PAGINA_ADMIN = 100
+private const val TAMANO_PAGINA = 100
+private val jsonPropuestas = GsonBuilder().serializeNulls().create()
+private val tipoJson = "application/json".toMediaType()
 
 data class ResultadoRegistro(
     val codigoRecuperacion: String,
@@ -41,8 +48,8 @@ class UsuarioRepository @Inject constructor(
     private val catalogo: CatalogoRepository,
 ) {
 
-    suspend fun listarCategorias(): List<CategoriaResponse> {
-        val respuesta = cuentasApi.listarCategorias()
+    suspend fun listarCategorias(grupo: String): List<CategoriaResponse> {
+        val respuesta = cuentasApi.listarCategorias(grupo)
         if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
         return respuesta.body().orEmpty()
     }
@@ -53,6 +60,24 @@ class UsuarioRepository @Inject constructor(
         comprobarAutorizacion(respuesta.code())
         if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
         return respuesta.body().orEmpty()
+    }
+
+    suspend fun listarMisPropuestas(): List<PropuestaLugarResponse> {
+        val autorizacion = "Bearer ${tokenActivo()}"
+        return paginar { limite, offset ->
+            cuentasApi.listarMisPropuestas(autorizacion, limite, offset)
+        }
+    }
+
+    suspend fun guardarPropuesta(id: Long?, solicitud: PropuestaLugarRequest): PropuestaLugarResponse {
+        val autorizacion = "Bearer ${tokenActivo()}"
+        // En el PUT, omitir las fechas significa conservarlas. El JSON debe poder enviarlas en null.
+        val cuerpo = jsonPropuestas.toJson(solicitud).toRequestBody(tipoJson)
+        val respuesta = if (id == null) cuentasApi.crearPropuesta(autorizacion, cuerpo)
+            else cuentasApi.actualizarPropuesta(autorizacion, id, cuerpo)
+        comprobarAutorizacion(respuesta.code())
+        if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+        return respuesta.body() ?: throw IOException("La API devolvió una propuesta vacía.")
     }
 
     suspend fun guardarNegocio(negocioId: Long?, solicitud: NegocioRequest): NegocioResponse {
@@ -96,7 +121,7 @@ class UsuarioRepository @Inject constructor(
 
     suspend fun listarFichasParaAdministrador(): List<NegocioResponse> {
         val token = tokenActivo()
-        return paginarParaAdministrador { limite, offset ->
+        return paginar { limite, offset ->
             cuentasApi.listarFichasAdministrador("Bearer $token", limite, offset)
         }
     }
@@ -232,22 +257,22 @@ class UsuarioRepository @Inject constructor(
 
     suspend fun listarUsuariosParaAdministrador(): List<Usuario> {
         val token = tokenActivo()
-        return paginarParaAdministrador { limite, offset ->
+        return paginar { limite, offset ->
             cuentasApi.listarUsuariosAdministrador("Bearer $token", limite, offset)
         }.map { it.aModelo() }
     }
 
-    private suspend fun <T> paginarParaAdministrador(
+    private suspend fun <T> paginar(
         cargar: suspend (limite: Int, offset: Int) -> Response<List<T>>,
     ): List<T> = buildList {
         var offset = 0
         while (true) {
-            val respuesta = cargar(TAMANO_PAGINA_ADMIN, offset)
+            val respuesta = cargar(TAMANO_PAGINA, offset)
             comprobarAutorizacion(respuesta.code())
             if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
             val pagina = respuesta.body() ?: throw IOException("La API devolvió una lista vacía.")
             addAll(pagina)
-            if (pagina.size < TAMANO_PAGINA_ADMIN) break
+            if (pagina.size < TAMANO_PAGINA) break
             offset += pagina.size
         }
     }

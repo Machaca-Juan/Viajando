@@ -12,6 +12,7 @@ import com.example.viajando.feature.cuentas.data.remote.dto.ActualizarRolRespons
 import com.example.viajando.feature.cuentas.data.remote.dto.CategoriaResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.NegocioRequest
 import com.example.viajando.feature.cuentas.data.remote.dto.NegocioResponse
+import com.example.viajando.feature.cuentas.data.remote.dto.PropuestaLugarResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudResponsableRequest
 import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudResponsableResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudResponse
@@ -24,6 +25,7 @@ import com.example.viajando.feature.cuentas.data.remote.dto.PublicacionLugarResp
 import retrofit2.http.Query
 import retrofit2.http.PUT
 import okhttp3.OkHttpClient
+import okhttp3.RequestBody
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -82,7 +84,27 @@ interface CuentasApi {
     ): Response<ActualizarRolResponse>
 
     @GET("categorias")
-    suspend fun listarCategorias(): Response<List<CategoriaResponse>>
+    suspend fun listarCategorias(@Query("grupo") grupo: String): Response<List<CategoriaResponse>>
+
+    @GET("me/propuestas-lugares")
+    suspend fun listarMisPropuestas(
+        @Header("Authorization") autorizacion: String,
+        @Query("limite") limite: Int,
+        @Query("offset") offset: Int,
+    ): Response<List<PropuestaLugarResponse>>
+
+    @POST("me/propuestas-lugares")
+    suspend fun crearPropuesta(
+        @Header("Authorization") autorizacion: String,
+        @Body propuesta: RequestBody,
+    ): Response<PropuestaLugarResponse>
+
+    @PUT("me/propuestas-lugares/{id}")
+    suspend fun actualizarPropuesta(
+        @Header("Authorization") autorizacion: String,
+        @Path("id") id: Long,
+        @Body propuesta: RequestBody,
+    ): Response<PropuestaLugarResponse>
 
     @GET("me/negocios")
     suspend fun listarMisNegocios(

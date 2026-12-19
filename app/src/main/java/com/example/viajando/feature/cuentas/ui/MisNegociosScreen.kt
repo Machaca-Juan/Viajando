@@ -62,8 +62,10 @@ fun MisNegociosScreen(
             when (actual) {
             EstadoMisNegocios.Cargando -> Text("Cargando tus negocios…")
             EstadoMisNegocios.SinPermiso -> Text("Tu cuenta no tiene acceso.")
-            is EstadoMisNegocios.Error ->
+            is EstadoMisNegocios.Error -> {
                 Text(actual.mensaje, color = MaterialTheme.colorScheme.error)
+                ViajandoButton(texto = "Reintentar", onClick = viewModel::cargarLista)
+            }
 
             is EstadoMisNegocios.Lista -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno)) {

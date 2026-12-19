@@ -52,6 +52,7 @@ fun LoginScreen(
     onCrearCuenta: () -> Unit,
     onAdministrarUsuarios: () -> Unit,
     onCambiarModoNegocio: () -> Unit,
+    onAbrirPropuestas: (Boolean) -> Unit,
     recuperarCuenta: RecuperarCuentaViewModel,
     modoNegocio: Boolean = false,
 ) {
@@ -76,6 +77,7 @@ fun LoginScreen(
             onCerrarSesion = viewModel::cerrarSesion,
             onAdministrarUsuarios = onAdministrarUsuarios,
             onCambiarModoNegocio = onCambiarModoNegocio,
+            onAbrirPropuestas = onAbrirPropuestas,
             solicitudResponsable = solicitudResponsable,
             modoNegocio = modoNegocio,
         )
