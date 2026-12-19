@@ -14,6 +14,13 @@ object ViajandoColor {
     val TurquesaProfundo = Color(0xFF087E77)
     val TurquesaSuave = Color(0xFFCCF4ED)
     val Dorado = Color(0xFFE6AE4D)
+    val DoradoSuave = Color(0xFFFFF2D5)
+    val DoradoSeleccionado = Color(0xFFFFE4AC)
+    val TintaDorada = Color(0xFF60400D)
+    val DoradoNoche = Color(0xFFE7BA65)
+    val FondoDoradoNoche = Color(0xFF32281A)
+    val DoradoSeleccionadoNoche = Color(0xFF533B1D)
+    val TintaDoradaNoche = Color(0xFFFFE2AB)
 
     val FondoClaro = Color(0xFFF4F5F7)
     val SuperficieClara = Color(0xFFFFFFFF)
@@ -38,16 +45,28 @@ object ViajandoColor {
     val BordeGastronomiaNoche = Color(0xFFF0A36E)
     val BordeAlojamiento = Color(0xFF4576B8)
     val BordeAlojamientoNoche = Color(0xFF8DB4F0)
+    val BordeMovilidad = Color(0xFF8060B6)
+    val BordeMovilidadNoche = Color(0xFFC1A4EE)
+    val BordeCompras = Color(0xFFAA7625)
+    val BordeComprasNoche = Color(0xFFE7BA65)
+    val BordeBienestar = Color(0xFF56833F)
+    val BordeBienestarNoche = Color(0xFFA6CC87)
 
     // Fondos muy suaves para distinguir categorías sin convertir la tarjeta en un bloque saturado.
     val SuperficieNaturaleza = Color(0xFFEAF8F5)
     val SuperficieCultura = Color(0xFFFFEDF2)
     val SuperficieGastronomia = Color(0xFFFFF2E8)
     val SuperficieAlojamiento = Color(0xFFEEF3F9)
+    val SuperficieMovilidad = Color(0xFFF3EDFA)
+    val SuperficieCompras = Color(0xFFFBF3E1)
+    val SuperficieBienestar = Color(0xFFEDF5E7)
     val SuperficieNaturalezaOscura = Color(0xFF15342F)
     val SuperficieCulturaOscura = Color(0xFF392532)
     val SuperficieGastronomiaOscura = Color(0xFF382E2A)
     val SuperficieAlojamientoOscura = Color(0xFF202E45)
+    val SuperficieMovilidadOscura = Color(0xFF2E2645)
+    val SuperficieComprasOscura = Color(0xFF372E22)
+    val SuperficieBienestarOscura = Color(0xFF233528)
 }
 
 internal val ViajandoClaro = lightColorScheme(

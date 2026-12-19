@@ -20,7 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -35,7 +34,9 @@ import com.example.viajando.feature.cuentas.ui.unidadesDeOferta
 import com.example.viajando.feature.explorar.model.TipoLugar
 import com.example.viajando.feature.ubicacion.EstadoUbigeos
 import com.example.viajando.feature.ubicacion.SelectorUbigeo
+import com.example.viajando.ui.components.ViajandoBotonTexto
 import com.example.viajando.ui.components.ViajandoButton
+import com.example.viajando.ui.components.ViajandoButtonAcento
 import com.example.viajando.ui.components.ViajandoField
 import com.example.viajando.ui.components.ViajandoSelector
 import com.example.viajando.ui.theme.ViajandoEspacios
@@ -61,6 +62,8 @@ internal fun FiltrosAvanzadosDialog(
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     val tipoLabel = mapOf("" to "Todo el catálogo", "ATRACTIVO" to "Lugares turísticos", "NEGOCIO" to "Bienes y servicios")
     val esquema = MaterialTheme.colorScheme
+    val enNegocios = tipo == TipoLugar.NEGOCIO
+    val acento = if (enNegocios) esquema.tertiary else esquema.secondary
 
     Dialog(onDismissRequest = onCerrar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
@@ -99,6 +102,7 @@ internal fun FiltrosAvanzadosDialog(
                             }
                         },
                         icono = Icons.Outlined.Category,
+                        acento = acento,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     SelectorUbigeo(
@@ -110,6 +114,7 @@ internal fun FiltrosAvanzadosDialog(
                         onDistrito = { distrito = it },
                         onReintentar = onRecargarUbigeos,
                         esFiltro = true,
+                        acento = acento,
                     )
                     ViajandoSelector(
                         etiqueta = "Valoración mínima",
@@ -119,6 +124,7 @@ internal fun FiltrosAvanzadosDialog(
                         textoOpcion = { if (it == 0) "Cualquier valoración" else "$it estrellas o más" },
                         onSeleccionar = { estrellas = it },
                         icono = Icons.Outlined.StarOutline,
+                        acento = acento,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     tipo?.let { grupo ->
@@ -139,6 +145,7 @@ internal fun FiltrosAvanzadosDialog(
                                 if (it == "ATRACTIVO_TURISTICO") fiestas = false
                             },
                             icono = Icons.Outlined.Category,
+                            acento = acento,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         if (grupo == TipoLugar.NEGOCIO) {
@@ -147,11 +154,13 @@ internal fun FiltrosAvanzadosDialog(
                                     value = precioMin, onValueChange = { precioMin = it; error = null },
                                     label = "Desde S/", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     modifier = Modifier.weight(1f),
+                                    acentoBorde = acento,
                                 )
                                 ViajandoField(
                                     value = precioMax, onValueChange = { precioMax = it; error = null },
                                     label = "Hasta S/", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     modifier = Modifier.weight(1f),
+                                    acentoBorde = acento,
                                 )
                             }
                             val cobros = mapOf("" to "Cualquier unidad") + when (val seleccion = subtipo) {
@@ -166,6 +175,7 @@ internal fun FiltrosAvanzadosDialog(
                                 textoOpcion = cobros::getValue,
                                 onSeleccionar = { unidad = it.ifEmpty { null } },
                                 icono = Icons.Outlined.Payments,
+                                acento = acento,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         } else if (subtipo != "ATRACTIVO_TURISTICO") {
@@ -187,9 +197,10 @@ internal fun FiltrosAvanzadosDialog(
                     horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = onCerrar) { Text("Cancelar") }
+                    ViajandoBotonTexto(onClick = onCerrar) { Text("Cancelar") }
                     ViajandoButton(
                         texto = "Aplicar filtros",
+                        acento = if (enNegocios) ViajandoButtonAcento.TURQUESA else ViajandoButtonAcento.ROSA,
                         onClick = {
                             val min = precioDeFiltro(precioMin)
                             val max = precioDeFiltro(precioMax)

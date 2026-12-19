@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.viajando.feature.cuentas.data.UsuarioRepository
 import com.example.viajando.feature.cuentas.model.Usuario
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -17,7 +18,7 @@ sealed interface EstadoRegistro {
     object Inicial : EstadoRegistro
     object Guardando : EstadoRegistro
     data class CuentaCreada(
-        val codigoRecuperacion: String,
+        val correo: String,
         val usuarioAutenticado: Usuario?
     ) : EstadoRegistro
     data class Error(val mensaje: String) : EstadoRegistro
@@ -45,6 +46,7 @@ class RegistroViewModel @Inject constructor(
 
         val mensaje = when {
             nombre.isBlank() -> "Escribe tu nombre."
+            nombre.trim().length > 100 -> "El nombre admite hasta 100 caracteres."
             !Patterns.EMAIL_ADDRESS.matcher(correo.trim()).matches() ->
                 "Ingresa un correo válido."
             contrasena.length !in 10..128 -> "La contraseña debe tener entre 10 y 128 caracteres."
@@ -61,11 +63,9 @@ class RegistroViewModel @Inject constructor(
 
         viewModelScope.launch {
             _estado.value = try {
-                val resultado = repositorio.registrar(nombre, correo, contrasena)
-                EstadoRegistro.CuentaCreada(
-                    codigoRecuperacion = resultado.codigoRecuperacion,
-                    usuarioAutenticado = resultado.usuarioAutenticado
-                )
+                EstadoRegistro.CuentaCreada(correo.trim(), repositorio.registrar(nombre, correo, contrasena))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: IOException) {
                 EstadoRegistro.Error(e.message ?: "No se pudo crear la cuenta. Inténtalo de nuevo.")
             } catch (e: Exception) {

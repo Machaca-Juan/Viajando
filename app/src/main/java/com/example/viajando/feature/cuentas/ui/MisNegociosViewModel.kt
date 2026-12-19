@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.viajando.feature.cuentas.data.UsuarioRepository
 import com.example.viajando.feature.cuentas.data.remote.dto.CategoriaResponse
+import com.example.viajando.feature.cuentas.data.remote.dto.BorradorNegocioResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.NegocioRequest
 import com.example.viajando.feature.cuentas.data.remote.dto.NegocioResponse
 import com.example.viajando.feature.cuentas.model.CoordenadasNegocio
@@ -24,7 +25,8 @@ sealed interface EstadoMisNegocios {
     object SinPermiso : EstadoMisNegocios
     data class Lista(
         val negocios: List<NegocioResponse>,
-        val categorias: List<CategoriaResponse>
+        val categorias: List<CategoriaResponse>,
+        val borrador: BorradorNegocioResponse? = null,
     ) : EstadoMisNegocios
     data class Error(val mensaje: String) : EstadoMisNegocios
     data class Formulario(
@@ -35,6 +37,8 @@ sealed interface EstadoMisNegocios {
         val vistaPrevia: NegocioRequest? = null,
         val fotoLocal: String? = null,
         val negociosAnteriores: List<NegocioResponse> = emptyList(),
+        val borrador: BorradorNegocioResponse? = null,
+        val completarBorrador: Boolean = false,
     ) : EstadoMisNegocios
 }
 
@@ -54,7 +58,8 @@ class MisNegociosViewModel @Inject constructor(private val repositorio: UsuarioR
             try {
                 val categorias = repositorio.listarCategorias("OFERTAS")
                 val negocios = repositorio.listarMisNegocios()
-                _estado.value = EstadoMisNegocios.Lista(negocios, categorias)
+                val borrador = repositorio.obtenerBorradorNegocio()
+                _estado.value = EstadoMisNegocios.Lista(negocios, categorias, borrador)
             } catch (e: IOException) {
                 val mensaje = e.message ?: "No se pudieron cargar tus negocios."
                 _estado.value = if (mensaje.contains("permiso", ignoreCase = true) ||
@@ -67,18 +72,33 @@ class MisNegociosViewModel @Inject constructor(private val repositorio: UsuarioR
 
     fun nuevo() {
         val lista = _estado.value as? EstadoMisNegocios.Lista ?: return
-        _estado.value = EstadoMisNegocios.Formulario(null, lista.categorias, negociosAnteriores = lista.negocios)
+        _estado.value = EstadoMisNegocios.Formulario(
+            null, lista.categorias, negociosAnteriores = lista.negocios, borrador = lista.borrador,
+        )
+    }
+
+    fun completarBorrador() {
+        val lista = _estado.value as? EstadoMisNegocios.Lista ?: return
+        val borrador = lista.borrador ?: return
+        _estado.value = EstadoMisNegocios.Formulario(
+            null, lista.categorias, negociosAnteriores = lista.negocios,
+            borrador = borrador, completarBorrador = true,
+        )
     }
 
     fun editar(id: Long) {
         val lista = _estado.value as? EstadoMisNegocios.Lista ?: return
         val negocio = lista.negocios.firstOrNull { it.id == id } ?: return
-        _estado.value = EstadoMisNegocios.Formulario(negocio, lista.categorias, negociosAnteriores = lista.negocios)
+        _estado.value = EstadoMisNegocios.Formulario(
+            negocio, lista.categorias, negociosAnteriores = lista.negocios, borrador = lista.borrador,
+        )
     }
 
     fun cancelar() {
         val form = _estado.value as? EstadoMisNegocios.Formulario ?: return
-        if (!form.guardando) _estado.value = EstadoMisNegocios.Lista(form.negociosAnteriores, form.categorias)
+        if (!form.guardando) {
+            _estado.value = EstadoMisNegocios.Lista(form.negociosAnteriores, form.categorias, form.borrador)
+        }
     }
 
     fun prepararVistaPrevia(borrador: DatosFormularioNegocio) = with(borrador) {
@@ -141,6 +161,7 @@ class MisNegociosViewModel @Inject constructor(private val repositorio: UsuarioR
             modalidad = modalidad,
             subtipo = subtipo,
             categoriaPersonalizada = categoriaEscrita.takeIf { categoria?.permitePersonalizada == 1 },
+            solicitudId = form.borrador?.solicitudId.takeIf { form.completarBorrador },
         )
         _estado.value = form.copy(vistaPrevia = solicitud, fotoLocal = foto.archivo, error = null)
     }
@@ -163,7 +184,9 @@ class MisNegociosViewModel @Inject constructor(private val repositorio: UsuarioR
                 )
                 val negocios = (form.negociosAnteriores.filterNot { it.id == guardado.id } + guardado)
                     .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.nombre })
-                _estado.value = EstadoMisNegocios.Lista(negocios, form.categorias)
+                _estado.value = EstadoMisNegocios.Lista(
+                    negocios, form.categorias, form.borrador.takeUnless { form.completarBorrador },
+                )
             } catch (e: IOException) {
                 val actual = _estado.value as? EstadoMisNegocios.Formulario ?: return@launch
                 _estado.value = actual.copy(guardando = false, error = e.message ?: "No se pudo guardar el negocio.")

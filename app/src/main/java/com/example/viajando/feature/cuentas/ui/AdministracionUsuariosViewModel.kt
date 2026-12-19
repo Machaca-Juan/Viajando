@@ -5,6 +5,7 @@ import javax.inject.Inject
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.viajando.feature.cuentas.data.SesionVencidaException
 import com.example.viajando.feature.cuentas.data.UsuarioRepository
 import com.example.viajando.feature.cuentas.model.Rol
 import com.example.viajando.feature.cuentas.model.Usuario
@@ -19,6 +20,7 @@ import java.io.IOException
 sealed interface EstadoAdministracionUsuarios {
     object Cargando : EstadoAdministracionUsuarios
     object SinPermiso : EstadoAdministracionUsuarios
+    object SesionVencida : EstadoAdministracionUsuarios
     data class Lista(
         val usuarios: List<Usuario>,
         val solicitudes: List<SolicitudAdminResponse> = emptyList(),
@@ -56,6 +58,8 @@ class AdministracionUsuariosViewModel @Inject constructor(
                 EstadoAdministracionUsuarios.Lista(usuarios = usuarios, solicitudes = solicitudes, fichas = fichas)
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: SesionVencidaException) {
+                EstadoAdministracionUsuarios.SesionVencida
             } catch (e: Exception) {
                 EstadoAdministracionUsuarios.Error(e.mensajeDeAdministracion("No se pudo cargar la lista."))
             }
@@ -64,14 +68,9 @@ class AdministracionUsuariosViewModel @Inject constructor(
 
     fun cambiarRol(usuario: Usuario) {
         val lista = _estado.value as? EstadoAdministracionUsuarios.Lista ?: return
-        if (lista.procesando || usuario.rol == Rol.ADMINISTRADOR) return
-        val nuevoRol = if (usuario.rol == Rol.RESPONSABLE_NEGOCIO) {
-            Rol.USUARIO
-        } else {
-            Rol.RESPONSABLE_NEGOCIO
-        }
+        if (lista.procesando || usuario.rol != Rol.RESPONSABLE_NEGOCIO) return
         ejecutarAccion(lista.copy(procesandoId = usuario.id), "No se pudo actualizar el rol.") {
-            val rolActualizado = repositorio.cambiarRolDeUsuario(usuario.id, nuevoRol)
+            val rolActualizado = repositorio.cambiarRolDeUsuario(usuario.id, Rol.USUARIO)
             lista.copy(
                 usuarios = lista.usuarios.map { if (it.id == usuario.id) it.copy(rol = rolActualizado) else it },
                 aviso = "Rol actualizado para ${usuario.nombre}."
@@ -121,19 +120,21 @@ class AdministracionUsuariosViewModel @Inject constructor(
     ) {
         _estado.value = estadoEnCurso.copy(aviso = null)
         viewModelScope.launch {
-            var siguiente = estadoEnCurso.copy(aviso = null)
+            var siguiente: EstadoAdministracionUsuarios = estadoEnCurso.copy(aviso = null)
             try {
                 siguiente = accion()
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: SesionVencidaException) {
+                siguiente = EstadoAdministracionUsuarios.SesionVencida
             } catch (e: Exception) {
-                siguiente = siguiente.copy(aviso = e.mensajeDeAdministracion(mensajeError))
+                siguiente = estadoEnCurso.copy(aviso = e.mensajeDeAdministracion(mensajeError))
             } finally {
-                _estado.value = siguiente.copy(
+                _estado.value = if (siguiente is EstadoAdministracionUsuarios.Lista) siguiente.copy(
                     procesandoId = null,
                     procesandoSolicitudId = null,
                     procesandoFichaId = null,
-                )
+                ) else siguiente
             }
         }
     }

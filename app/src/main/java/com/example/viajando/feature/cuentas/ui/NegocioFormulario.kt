@@ -29,7 +29,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.viajando.feature.ubicacion.EstadoUbigeos
 import com.example.viajando.feature.ubicacion.SelectorUbigeo
+import com.example.viajando.ui.components.ViajandoBotonTexto
 import com.example.viajando.ui.components.ViajandoButton
+import com.example.viajando.ui.components.ViajandoButtonAcento
 import com.example.viajando.ui.components.ViajandoCard
 import com.example.viajando.ui.components.ViajandoField
 import com.example.viajando.ui.components.ViajandoSelector
@@ -47,16 +49,27 @@ fun NegocioFormulario(
     onRecargarUbigeos: () -> Unit = {},
 ) {
     val negocio = form.negocio
-    var nombre by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.nombre.orEmpty()) }
-    var categoriaId by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.categoriaId) }
-    var subtipo by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.subtipo ?: "SERVICIO") }
-    var categoriaPersonalizada by rememberSaveable(negocio?.id) {
-        mutableStateOf(negocio?.categoriaPersonalizada.orEmpty())
+    val borrador = form.borrador.takeIf { form.completarBorrador }
+    var nombre by rememberSaveable(negocio?.id, borrador?.solicitudId) {
+        mutableStateOf((negocio?.nombre ?: borrador?.nombre).orEmpty())
+    }
+    var categoriaId by rememberSaveable(negocio?.id, borrador?.solicitudId) {
+        mutableStateOf(negocio?.categoriaId ?: borrador?.categoriaId)
+    }
+    var subtipo by rememberSaveable(negocio?.id, borrador?.solicitudId) {
+        mutableStateOf(negocio?.subtipo ?: borrador?.subtipo ?: "SERVICIO")
+    }
+    var categoriaPersonalizada by rememberSaveable(negocio?.id, borrador?.solicitudId) {
+        mutableStateOf((negocio?.categoriaPersonalizada ?: borrador?.categoriaPersonalizada).orEmpty())
     }
     var descripcion by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.descripcion.orEmpty()) }
     var direccion by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.direccion.orEmpty()) }
-    var provinciaUbigeo by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.provinciaUbigeo) }
-    var distritoUbigeo by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.distritoUbigeo) }
+    var provinciaUbigeo by rememberSaveable(negocio?.id, borrador?.solicitudId) {
+        mutableStateOf(negocio?.provinciaUbigeo ?: borrador?.provinciaUbigeo)
+    }
+    var distritoUbigeo by rememberSaveable(negocio?.id, borrador?.solicitudId) {
+        mutableStateOf(negocio?.distritoUbigeo ?: borrador?.distritoUbigeo)
+    }
     var zona by rememberSaveable(negocio?.id) {
         mutableStateOf(negocio?.zona?.takeUnless { it.equals(negocio.distrito, ignoreCase = true) }.orEmpty())
     }
@@ -67,7 +80,9 @@ fun NegocioFormulario(
     }
     var unidadPrecio by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.unidadPrecio.orEmpty()) }
     var horario by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.horario.orEmpty()) }
-    var contacto by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.contacto.orEmpty()) }
+    var contacto by rememberSaveable(negocio?.id, borrador?.solicitudId) {
+        mutableStateOf((negocio?.contacto ?: borrador?.contacto).orEmpty())
+    }
     var fotoUrl by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.fotoUrl.orEmpty()) }
     var archivoFoto by rememberSaveable(negocio?.id) { mutableStateOf<String?>(null) }
     var quitarFoto by rememberSaveable(negocio?.id) { mutableStateOf(false) }
@@ -119,6 +134,9 @@ fun NegocioFormulario(
         ) {
             negocio?.takeIf { it.estado == "RECHAZADO" }?.motivoRechazo?.let { motivo ->
                 AvisoFormulario(mensaje = motivo, titulo = "Qué corregir")
+            }
+            borrador?.tipoAnterior?.let {
+                Text("En tu solicitud indicaste $it en ${borrador.distritoAnterior}. Selecciona su categoría y distrito.")
             }
 
             SeccionFicha("Ficha del negocio", Icons.Outlined.Storefront) {
@@ -298,44 +316,38 @@ fun NegocioFormulario(
             }
         }
 
-        Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                form.error?.let {
-                    Box(
-                        modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()
-                            .padding(horizontal = ViajandoEspacios.pantalla).padding(top = ViajandoEspacios.pequeno),
-                    ) {
-                        AvisoFormulario(mensaje = it)
-                    }
-                }
-                Row(
-                    modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()
-                        .padding(horizontal = ViajandoEspacios.pantalla, vertical = ViajandoEspacios.pequeno),
-                    horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = onCancelar, enabled = editable) { Text("Cancelar") }
-                    ViajandoButton(
-                        texto = "Ver vista previa",
-                        onClick = {
-                            focusManager.clearFocus()
-                            onPrepararVistaPrevia(
-                                DatosFormularioNegocio(
-                                    nombre = nombre, categoriaId = categoriaId, descripcion = descripcion,
-                                    direccion = direccion, zona = zona, latitud = latitud, longitud = longitud,
-                                    precio = precio, unidadPrecio = unidadPrecio, horario = horario,
-                                    contacto = contacto, foto = foto, subtipo = subtipo,
-                                    categoriaPersonalizada = categoriaPersonalizada,
-                                    modalidad = modalidad.ifBlank { null }, distritoUbigeo = distritoUbigeo,
-                                ),
-                            )
-                        },
-                        enabled = editable && !procesandoFoto,
-                        icono = Icons.Outlined.Visibility,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+        ViajandoCard(
+            modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()
+                .padding(horizontal = ViajandoEspacios.pantalla)
+                .padding(bottom = ViajandoEspacios.pequeno),
+        ) {
+            form.error?.let { AvisoFormulario(mensaje = it) }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ViajandoBotonTexto(onClick = onCancelar, enabled = editable) { Text("Cancelar") }
+                ViajandoButton(
+                    texto = "Ver vista previa",
+                    onClick = {
+                        focusManager.clearFocus()
+                        onPrepararVistaPrevia(
+                            DatosFormularioNegocio(
+                                nombre = nombre, categoriaId = categoriaId, descripcion = descripcion,
+                                direccion = direccion, zona = zona, latitud = latitud, longitud = longitud,
+                                precio = precio, unidadPrecio = unidadPrecio, horario = horario,
+                                contacto = contacto, foto = foto, subtipo = subtipo,
+                                categoriaPersonalizada = categoriaPersonalizada,
+                                modalidad = modalidad.ifBlank { null }, distritoUbigeo = distritoUbigeo,
+                            ),
+                        )
+                    },
+                    enabled = editable && !procesandoFoto,
+                    icono = Icons.Outlined.Visibility,
+                    acento = ViajandoButtonAcento.TURQUESA,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }

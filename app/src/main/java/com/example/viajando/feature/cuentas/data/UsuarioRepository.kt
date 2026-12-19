@@ -16,6 +16,8 @@ import com.example.viajando.feature.cuentas.data.remote.dto.NegocioResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.PropuestaLugarRequest
 import com.example.viajando.feature.cuentas.data.remote.dto.PropuestaLugarResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudResponsableRequest
+import com.example.viajando.feature.cuentas.data.remote.dto.DatosSolicitudNegocio
+import com.example.viajando.feature.cuentas.data.remote.dto.BorradorNegocioResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudResponsableResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudAdminResponse
@@ -25,6 +27,11 @@ import com.example.viajando.feature.cuentas.data.remote.dto.PublicacionLugarRequ
 import com.example.viajando.feature.cuentas.data.remote.dto.PublicacionLugarResponse
 import com.example.viajando.feature.cuentas.data.remote.ActualizarRolRequest
 import com.example.viajando.feature.explorar.data.CatalogoRepository
+import com.example.viajando.feature.explorar.data.remote.dto.aLugar
+import com.example.viajando.feature.explorar.model.Lugar
+import com.example.viajando.feature.viaje.data.remote.dto.DetalleItinerarioGuardadoDto
+import com.example.viajando.feature.viaje.data.remote.dto.ItinerarioGuardadoDto
+import java.security.GeneralSecurityException
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import java.io.IOException
@@ -46,16 +53,40 @@ internal fun serializarPropuesta(solicitud: PropuestaLugarRequest): String {
     return jsonPropuestas.toJson(datos)
 }
 
-data class ResultadoRegistro(
-    val codigoRecuperacion: String,
-    val usuarioAutenticado: Usuario?
-)
+internal class SesionVencidaException : IOException("Tu sesión caducó. Inicia sesión nuevamente.")
 
 class UsuarioRepository @Inject constructor(
     private val sesionLocal: SesionLocal,
     private val cuentasApi: CuentasApi,
     private val catalogo: CatalogoRepository,
 ) {
+
+    suspend fun listarFavoritos(): List<Lugar> {
+        val autorizacion = "Bearer ${tokenActivo()}"
+        return paginar { limite, offset -> cuentasApi.listarFavoritos(autorizacion, limite, offset) }
+            .mapNotNull { it.aLugar() }.distinctBy { it.id }
+    }
+
+    suspend fun cambiarFavorito(id: Long, guardar: Boolean) {
+        val autorizacion = "Bearer ${tokenActivo()}"
+        val respuesta = if (guardar) cuentasApi.guardarFavorito(autorizacion, id)
+            else cuentasApi.quitarFavorito(autorizacion, id)
+        comprobarAutorizacion(respuesta.code())
+        if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+    }
+
+    suspend fun listarItinerarios(): List<ItinerarioGuardadoDto> {
+        val autorizacion = "Bearer ${tokenActivo()}"
+        return paginar { limite, offset -> cuentasApi.listarItinerarios(autorizacion, limite, offset) }
+            .distinctBy { it.id }
+    }
+
+    suspend fun obtenerItinerario(id: Long): DetalleItinerarioGuardadoDto {
+        val respuesta = cuentasApi.obtenerItinerario("Bearer ${tokenActivo()}", id)
+        comprobarAutorizacion(respuesta.code())
+        if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+        return respuesta.body() ?: throw IOException("La API devolvió un itinerario vacío.")
+    }
 
     suspend fun listarCategorias(grupo: String): List<CategoriaResponse> {
         val respuesta = cuentasApi.listarCategorias(grupo)
@@ -69,6 +100,14 @@ class UsuarioRepository @Inject constructor(
         comprobarAutorizacion(respuesta.code())
         if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
         return respuesta.body().orEmpty()
+    }
+
+    suspend fun obtenerBorradorNegocio(): BorradorNegocioResponse? {
+        val respuesta = cuentasApi.obtenerBorradorNegocio("Bearer ${tokenActivo()}")
+        comprobarAutorizacion(respuesta.code())
+        if (respuesta.code() == 404) return null
+        if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
+        return respuesta.body()?.borrador
     }
 
     suspend fun listarMisPropuestas(): List<PropuestaLugarResponse> {
@@ -108,10 +147,10 @@ class UsuarioRepository @Inject constructor(
         return respuesta.body() ?: throw IOException("La API devolvió una respuesta vacía.")
     }
 
-    suspend fun solicitarRolResponsable(motivo: String): SolicitudResponsableResponse {
+    suspend fun solicitarRolResponsable(datos: DatosSolicitudNegocio): SolicitudResponsableResponse {
         val token = tokenActivo()
         val respuesta = cuentasApi.solicitarRolResponsable(
-            "Bearer $token", SolicitudResponsableRequest(motivo.trim())
+            "Bearer $token", SolicitudResponsableRequest(datos)
         )
         comprobarAutorizacion(respuesta.code())
         if (!respuesta.isSuccessful) throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
@@ -164,19 +203,19 @@ class UsuarioRepository @Inject constructor(
     }
 
     private suspend fun tokenActivo(): String = sesionLocal.leerToken()
-        ?.takeIf { it.isNotBlank() } ?: throw IOException("Inicia sesión nuevamente.")
+        ?.takeIf { it.isNotBlank() } ?: throw SesionVencidaException()
 
     private suspend fun comprobarAutorizacion(codigo: Int) {
         if (codigo == 401) {
             sesionLocal.borrar()
-            throw IOException("La sesión caducó. Inicia sesión nuevamente.")
+            throw SesionVencidaException()
         }
     }
     suspend fun registrar(
         nombre: String,
         correo: String,
         contrasena: String
-    ): ResultadoRegistro {
+    ): Usuario? {
         require(contrasena.isNotBlank()) {
             "Ingresa una contraseña."
         }
@@ -190,16 +229,14 @@ class UsuarioRepository @Inject constructor(
         if (!respuesta.isSuccessful) {
             throw errorDeApi(respuesta.code(), respuesta.errorBody()?.string())
         }
-        val codigo = respuesta.body()?.codigoRecuperacion
-            ?: throw IOException("La API no devolvió el código de recuperación.")
-
-        // El registro crea la cuenta; luego iniciamos sesión para dejar la sesión persistida.
-        val usuario = try {
+        // Al crear la cuenta, la sesión se solicita y se persiste con el flujo de acceso habitual.
+        return try {
             iniciarSesion(correo.trim().lowercase(Locale.ROOT), contrasena)
         } catch (_: IOException) {
             null
+        } catch (_: GeneralSecurityException) {
+            null
         }
-        return ResultadoRegistro(codigo, usuario)
     }
 
     suspend fun recuperarCuenta(correo: String, codigo: String, nuevaContrasena: String): String {

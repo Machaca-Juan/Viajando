@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -19,18 +21,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import com.example.viajando.feature.cuentas.ui.ControlFavorito
+import com.example.viajando.feature.cuentas.ui.FavoritosViewModel
 import com.example.viajando.feature.cuentas.ui.modalidadesDeOferta
 import com.example.viajando.feature.explorar.model.Lugar
 import com.example.viajando.feature.explorar.model.TipoLugar
 import com.example.viajando.ui.components.ViajandoBackButton
 import com.example.viajando.ui.components.ViajandoButton
+import com.example.viajando.ui.components.ViajandoButtonEstilo
 import com.example.viajando.ui.components.ViajandoCard
+import com.example.viajando.ui.components.ViajandoCardTipo
 import com.example.viajando.ui.components.ViajandoPageTitle
 import com.example.viajando.ui.components.ViajandoStatusChip
 import com.example.viajando.ui.components.tipoTarjetaServicio
@@ -40,6 +46,9 @@ import java.util.Locale
 @Composable
 fun DetalleLugarScreen(
     onVolver: () -> Unit,
+    usuarioId: Long? = null,
+    textoVolver: String = "Volver al catálogo",
+    onSesionVencida: () -> Unit = {},
     viewModel: DetalleLugarViewModel = hiltViewModel(),
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
@@ -54,7 +63,7 @@ fun DetalleLugarScreen(
                 .padding(ViajandoEspacios.pantalla),
             verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.contenido),
         ) {
-            ViajandoBackButton(texto = "Volver al catálogo", onClick = onVolver)
+            ViajandoBackButton(texto = textoVolver, onClick = onVolver)
 
             when {
                 estado.cargando -> Box(
@@ -67,11 +76,19 @@ fun DetalleLugarScreen(
                     ViajandoButton(
                         texto = "Reintentar",
                         onClick = viewModel::cargar,
+                        estilo = ViajandoButtonEstilo.BORDE,
+                        icono = Icons.Outlined.Refresh,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
 
-                lugar != null -> ContenidoLugar(lugar)
+                lugar != null -> {
+                    if (usuarioId != null) {
+                        val favoritos = hiltViewModel<FavoritosViewModel>(key = "detalle-favoritos-$usuarioId")
+                        ControlFavorito(lugar, favoritos, onSesionVencida)
+                    }
+                    ContenidoLugar(lugar)
+                }
             }
         }
     }
@@ -81,7 +98,10 @@ fun DetalleLugarScreen(
 private fun ContenidoLugar(lugar: Lugar) {
     ViajandoCard(
         modifier = Modifier.fillMaxWidth(),
-        tipo = tipoTarjetaServicio(lugar.categoria),
+        tipo = tipoTarjetaServicio(
+            lugar.categoria,
+            if (lugar.tipo == TipoLugar.NEGOCIO) ViajandoCardTipo.DESTACADA else ViajandoCardTipo.CULTURA,
+        ),
     ) {
         lugar.fotoUrl?.let { foto ->
             AsyncImage(

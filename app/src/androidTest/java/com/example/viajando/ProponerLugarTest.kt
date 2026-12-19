@@ -25,6 +25,7 @@ import com.example.viajando.feature.cuentas.ui.SubtipoPropuesta
 import com.example.viajando.feature.explorar.ui.ExplorarGruposScreen
 import com.example.viajando.ui.theme.ViajandoTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -37,6 +38,7 @@ class ProponerLugarTest {
     fun formularioSeleccionaFestividadCategoriaYCredito() {
         var formulario by mutableStateOf(FormularioPropuestaLugar())
         var enviada: FormularioPropuestaLugar? = null
+        var cancelada = false
         compose.setContent {
             ViajandoTheme {
                 PropuestaLugarFormulario(
@@ -48,7 +50,7 @@ class ProponerLugarTest {
                     )),
                     onCambiar = { formulario = it(formulario) },
                     onEnviar = { enviada = formulario },
-                    onVolver = {},
+                    onVolver = { cancelada = true },
                 )
             }
         }
@@ -82,6 +84,11 @@ class ProponerLugarTest {
         compose.onNode(hasSetTextAction() and hasText("Recomendación 1"))
             .performScrollTo().performTextReplacement("Consultar el horario.")
         compose.onNodeWithText("Mostrar mi nombre cuando se publique").performScrollTo().performClick()
+        compose.onNodeWithText("Cancelar").assertIsDisplayed().performClick()
+        compose.runOnIdle {
+            assertTrue(cancelada)
+            assertNull(enviada)
+        }
         compose.onNodeWithText("Enviar a revisión").performClick()
 
         compose.runOnIdle {

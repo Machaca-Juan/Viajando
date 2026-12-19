@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.semantics.heading
@@ -48,25 +49,37 @@ import com.example.viajando.ui.theme.ViajandoColor
 import com.example.viajando.ui.theme.LocalControlApariencia
 
 /** Variantes por categoría para que los servicios se distingan con la misma identidad visual. */
-enum class ViajandoCardTipo { GENERAL, DESTACADA, NATURALEZA, CULTURA, GASTRONOMIA, ALOJAMIENTO }
+enum class ViajandoCardTipo {
+    GENERAL, DESTACADA, NATURALEZA, CULTURA, GASTRONOMIA, ALOJAMIENTO, MOVILIDAD, COMPRAS, BIENESTAR,
+}
 
-fun tipoTarjetaServicio(categoria: String?): ViajandoCardTipo = when (categoria.orEmpty().lowercase()) {
-    in listOf("naturaleza", "aventura", "aire libre") -> ViajandoCardTipo.NATURALEZA
-    in listOf("cultura", "historia", "museo") -> ViajandoCardTipo.CULTURA
-    in listOf("gastronomía", "gastronomia", "restaurante", "comida") -> ViajandoCardTipo.GASTRONOMIA
-    in listOf("alojamiento", "hospedaje", "hotel") -> ViajandoCardTipo.ALOJAMIENTO
-    else -> ViajandoCardTipo.GENERAL
+fun tipoTarjetaServicio(
+    categoria: String?,
+    porDefecto: ViajandoCardTipo = ViajandoCardTipo.GENERAL,
+): ViajandoCardTipo = when (categoria.orEmpty().trim().lowercase()) {
+    "naturaleza", "naturaleza y miradores", "aventura", "aire libre" -> ViajandoCardTipo.NATURALEZA
+    "cultura", "historia", "museo", "historia y cultura", "pueblos y plazas",
+    "festividad", "festividades", "otros lugares turísticos" -> ViajandoCardTipo.CULTURA
+    "gastronomía", "gastronomia", "restaurante", "comida", "comida y bebidas",
+    "productos envasados" -> ViajandoCardTipo.GASTRONOMIA
+    "alojamiento", "hospedaje", "hotel" -> ViajandoCardTipo.ALOJAMIENTO
+    "transporte y alquiler", "tours y guías", "paseos y actividades" -> ViajandoCardTipo.MOVILIDAD
+    "compras y artesanías", "ropa y equipo de viaje" -> ViajandoCardTipo.COMPRAS
+    "salud y bienestar", "productos de cuidado personal" -> ViajandoCardTipo.BIENESTAR
+    "servicios para viajeros", "otra oferta" -> ViajandoCardTipo.DESTACADA
+    else -> porDefecto
 }
 
 /**
  * Tarjeta común para lugares, negocios, paradas del itinerario y bloques del perfil.
- * Mantiene el mismo radio, borde, fondo y separación en los tres módulos.
+ * Las tarjetas generales se elevan ligeramente sobre el fondo de la pantalla.
  */
 @Composable
 fun ViajandoCard(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(ViajandoEspacios.contenido),
     tipo: ViajandoCardTipo = ViajandoCardTipo.GENERAL,
+    bordePersonalizado: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val oscuro = MaterialTheme.colorScheme.background == ViajandoColor.FondoOscuro
@@ -85,6 +98,15 @@ fun ViajandoCard(
         ViajandoCardTipo.ALOJAMIENTO ->
             (if (oscuro) ViajandoColor.SuperficieAlojamientoOscura else ViajandoColor.SuperficieAlojamiento) to
                 (if (oscuro) ViajandoColor.BordeAlojamientoNoche else ViajandoColor.BordeAlojamiento)
+        ViajandoCardTipo.MOVILIDAD ->
+            (if (oscuro) ViajandoColor.SuperficieMovilidadOscura else ViajandoColor.SuperficieMovilidad) to
+                (if (oscuro) ViajandoColor.BordeMovilidadNoche else ViajandoColor.BordeMovilidad)
+        ViajandoCardTipo.COMPRAS ->
+            (if (oscuro) ViajandoColor.SuperficieComprasOscura else ViajandoColor.SuperficieCompras) to
+                (if (oscuro) ViajandoColor.BordeComprasNoche else ViajandoColor.BordeCompras)
+        ViajandoCardTipo.BIENESTAR ->
+            (if (oscuro) ViajandoColor.SuperficieBienestarOscura else ViajandoColor.SuperficieBienestar) to
+                (if (oscuro) ViajandoColor.BordeBienestarNoche else ViajandoColor.BordeBienestar)
     }
     Card(
         modifier = modifier,
@@ -93,7 +115,10 @@ fun ViajandoCard(
             containerColor = fondo,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
-        border = BorderStroke(1.dp, borde),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = if (tipo == ViajandoCardTipo.GENERAL && !oscuro) 1.dp else 0.dp,
+        ),
+        border = BorderStroke(1.dp, bordePersonalizado ?: borde),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(contentPadding),
@@ -160,13 +185,14 @@ fun ViajandoIcono(
 @Composable
 private fun ViajandoThemeButton() {
     val control = LocalControlApariencia.current ?: return
+    val esquema = MaterialTheme.colorScheme
     FilledTonalIconButton(
         onClick = control.alternar,
         modifier = Modifier.size(48.dp),
         shape = MaterialTheme.shapes.small,
         colors = IconButtonDefaults.filledTonalIconButtonColors(
-            containerColor = ViajandoColor.RosaSuave,
-            contentColor = ViajandoColor.TintaRosa,
+            containerColor = esquema.secondaryContainer,
+            contentColor = esquema.onSecondaryContainer,
         ),
     ) {
         Icon(
@@ -176,19 +202,26 @@ private fun ViajandoThemeButton() {
     }
 }
 
-/** Los campos conservan la superficie del tema. El acento de sección se aplica al borde. */
+/** Tinte compartido por campos enfocados y selectores abiertos. */
+@Composable
+internal fun fondoControlActivo(acento: Color): Color =
+    lerp(MaterialTheme.colorScheme.surface, acento, 0.12f)
+
+/** Los campos en reposo toman la superficie que los contiene. */
 @Composable
 fun ViajandoOutlinedFieldColors(acentoBorde: Color? = null): TextFieldColors {
     val esquema = MaterialTheme.colorScheme
+    val acento = acentoBorde ?: esquema.secondary
     return OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = esquema.surface,
-        unfocusedContainerColor = esquema.surface,
-        disabledContainerColor = esquema.surface,
-        errorContainerColor = esquema.surface,
-        focusedBorderColor = acentoBorde ?: esquema.secondary,
-        unfocusedBorderColor = acentoBorde ?: esquema.outline,
-        focusedLabelColor = if (acentoBorde == null) esquema.onSecondaryContainer else esquema.onSurface,
-        cursorColor = if (acentoBorde == null) esquema.secondary else esquema.onSurface,
+        focusedContainerColor = fondoControlActivo(acento),
+        unfocusedContainerColor = Color.Transparent,
+        disabledContainerColor = Color.Transparent,
+        errorContainerColor = Color.Transparent,
+        focusedBorderColor = acento,
+        unfocusedBorderColor = acento,
+        disabledBorderColor = acento.copy(alpha = 0.4f),
+        focusedLabelColor = esquema.onSurface,
+        cursorColor = esquema.onSurface,
     )
 }
 

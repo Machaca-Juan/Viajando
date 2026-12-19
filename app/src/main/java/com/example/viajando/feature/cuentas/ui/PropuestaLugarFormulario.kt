@@ -15,9 +15,7 @@ import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,7 +32,9 @@ import com.example.viajando.feature.cuentas.data.remote.dto.CategoriaResponse
 import com.example.viajando.feature.ubicacion.EstadoUbigeos
 import com.example.viajando.feature.ubicacion.SelectorUbigeo
 import com.example.viajando.ui.components.ViajandoBackButton
+import com.example.viajando.ui.components.ViajandoBotonTexto
 import com.example.viajando.ui.components.ViajandoButton
+import com.example.viajando.ui.components.ViajandoCard
 import com.example.viajando.ui.components.ViajandoField
 import com.example.viajando.ui.components.ViajandoSelector
 import com.example.viajando.ui.theme.ViajandoEspacios
@@ -53,6 +53,10 @@ internal fun PropuestaLugarFormulario(
     var procesandoFoto by remember { mutableStateOf(false) }
     val habilitado = !formulario.enviando
     val foco = LocalFocusManager.current
+    val volver = {
+        foco.clearFocus()
+        onVolver()
+    }
 
     Column(Modifier.fillMaxSize().imePadding()) {
         Column(
@@ -60,7 +64,7 @@ internal fun PropuestaLugarFormulario(
                 .padding(ViajandoEspacios.pantalla),
             verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.pantalla),
         ) {
-            ViajandoBackButton(texto = "Volver a Mis propuestas", onClick = onVolver, enabled = habilitado)
+            ViajandoBackButton(texto = "Volver a Mis propuestas", onClick = volver, enabled = habilitado)
             formulario.original?.motivoRechazo?.let { AvisoFormulario(mensaje = it, titulo = "Qué corregir") }
 
             SeccionFicha("Ficha del lugar", Icons.Outlined.Place) {
@@ -192,24 +196,27 @@ internal fun PropuestaLugarFormulario(
                 }
             }
         }
-        Surface(color = esquema.surface, modifier = Modifier.fillMaxWidth()) {
-            Column {
-                HorizontalDivider(color = esquema.outlineVariant)
-                Column(
-                    modifier = Modifier.padding(horizontal = ViajandoEspacios.pantalla, vertical = ViajandoEspacios.pequeno),
-                    verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno),
-                ) {
-                    formulario.error?.let { AvisoFormulario(mensaje = it) }
-                    ViajandoButton(
-                        texto = if (formulario.enviando) "Enviando…" else "Enviar a revisión",
-                        onClick = {
-                            foco.clearFocus()
-                            onEnviar()
-                        },
-                        enabled = habilitado && !procesandoFoto,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+        ViajandoCard(
+            modifier = Modifier.fillMaxWidth()
+                .padding(horizontal = ViajandoEspacios.pantalla)
+                .padding(bottom = ViajandoEspacios.pequeno),
+        ) {
+            formulario.error?.let { AvisoFormulario(mensaje = it) }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ViajandoBotonTexto(onClick = volver, enabled = habilitado) { Text("Cancelar") }
+                ViajandoButton(
+                    texto = if (formulario.enviando) "Enviando…" else "Enviar a revisión",
+                    onClick = {
+                        foco.clearFocus()
+                        onEnviar()
+                    },
+                    enabled = habilitado && !procesandoFoto,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }

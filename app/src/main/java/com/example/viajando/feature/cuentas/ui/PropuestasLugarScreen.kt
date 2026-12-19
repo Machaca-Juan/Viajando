@@ -15,7 +15,6 @@ import androidx.compose.material.icons.outlined.AddLocationAlt
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -23,11 +22,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.example.viajando.feature.ubicacion.UbigeosViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.viajando.feature.cuentas.data.remote.dto.PropuestaLugarResponse
+import com.example.viajando.feature.ubicacion.UbigeosViewModel
 import com.example.viajando.ui.components.ViajandoBackButton
+import com.example.viajando.ui.components.ViajandoBotonTexto
 import com.example.viajando.ui.components.ViajandoButton
 import com.example.viajando.ui.components.ViajandoCard
 import com.example.viajando.ui.components.ViajandoPageTitle
@@ -91,7 +91,7 @@ internal fun ListaPropuestas(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ViajandoBackButton(texto = "Volver al perfil", onClick = onVolver)
-                TextButton(onClick = onActualizar, enabled = !estado.cargando) { Text("Actualizar") }
+                ViajandoBotonTexto(onClick = onActualizar, enabled = !estado.cargando) { Text("Actualizar") }
             }
         }
         estado.aviso?.let { aviso ->
@@ -143,7 +143,7 @@ private fun TarjetaPropuesta(propuesta: PropuestaLugarResponse, habilitada: Bool
             propuesta.motivoRechazo?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
         if (propuesta.estado == "PENDIENTE" || propuesta.estado == "RECHAZADO") {
-            TextButton(onClick = onEditar, enabled = habilitada) {
+            ViajandoBotonTexto(onClick = onEditar, enabled = habilitada) {
                 Text(if (propuesta.estado == "RECHAZADO") "Corregir propuesta" else "Editar propuesta")
             }
         }

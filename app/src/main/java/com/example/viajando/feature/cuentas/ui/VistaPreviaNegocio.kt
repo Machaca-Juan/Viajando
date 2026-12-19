@@ -22,7 +22,9 @@ import coil3.compose.SubcomposeAsyncImage
 import com.example.viajando.feature.cuentas.data.remote.dto.NegocioRequest
 import com.example.viajando.ui.components.ViajandoBackButton
 import com.example.viajando.ui.components.ViajandoButton
+import com.example.viajando.ui.components.ViajandoButtonAcento
 import com.example.viajando.ui.components.ViajandoCard
+import com.example.viajando.ui.components.ViajandoCardTipo
 import com.example.viajando.ui.components.tipoTarjetaServicio
 import com.example.viajando.ui.theme.ViajandoEspacios
 import java.io.File
@@ -46,7 +48,7 @@ internal fun VistaPreviaNegocio(
             .padding(ViajandoEspacios.pantalla),
         verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.contenido),
     ) {
-        ViajandoCard(modifier = Modifier.fillMaxWidth(), tipo = tipoTarjetaServicio(categoria)) {
+        ViajandoCard(modifier = Modifier.fillMaxWidth(), tipo = tipoTarjetaServicio(categoria, ViajandoCardTipo.DESTACADA)) {
             (fotoLocal?.let(::File) ?: negocio.fotoUrl)?.let { foto ->
                 SubcomposeAsyncImage(
                     model = foto,
@@ -80,24 +82,27 @@ internal fun VistaPreviaNegocio(
             Text("Contacto: ${negocio.contacto}")
         }
 
-        Text(
-            "Un administrador revisará la ficha antes de que aparezca en Explorar.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        ViajandoButton(
-            texto = if (guardando) "Enviando…" else "Enviar a revisión",
-            onClick = onConfirmar,
-            enabled = !guardando,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        ViajandoBackButton(
-            texto = "Volver a editar",
-            onClick = onVolver,
-            enabled = !guardando,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
+        ViajandoCard(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                "Un administrador revisará la ficha antes de que aparezca en Explorar.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            ViajandoButton(
+                texto = if (guardando) "Enviando…" else "Enviar a revisión",
+                onClick = onConfirmar,
+                acento = ViajandoButtonAcento.TURQUESA,
+                enabled = !guardando,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            ViajandoBackButton(
+                texto = "Volver a editar",
+                onClick = onVolver,
+                enabled = !guardando,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
+        }
     }
 }
 
