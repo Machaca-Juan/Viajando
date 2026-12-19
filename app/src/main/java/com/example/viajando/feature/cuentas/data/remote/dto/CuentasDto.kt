@@ -53,6 +53,27 @@ data class CategoriaResponse(
     val admiteServicio: Int = 0,
 )
 
+data class ActividadAtractivoDto(
+    val titulo: String,
+    val descripcion: String? = null,
+    val duracionMinutos: Int? = null,
+)
+
+data class GuiaAtractivoDto(
+    val altitudMetros: Int? = null,
+    val temperaturaMinC: Int? = null,
+    val temperaturaMaxC: Int? = null,
+    val referenciaTemperatura: String? = null,
+    val mejorEpoca: String? = null,
+    val duracionVisitaMinutos: Int? = null,
+    val comoLlegar: String? = null,
+    val accesibilidad: String? = null,
+    val reservasOPermisos: String? = null,
+    val fuenteUrl: String? = null,
+    val actividades: List<ActividadAtractivoDto> = emptyList(),
+    val recomendaciones: List<String> = emptyList(),
+)
+
 data class PropuestaLugarRequest(
     val nombre: String,
     val categoriaId: Long,
@@ -73,6 +94,7 @@ data class PropuestaLugarRequest(
     val fotoAdjunta: String? = null,
     val quitarFotoAdjunta: Boolean? = null,
     val distritoUbigeo: String? = null,
+    val guia: GuiaAtractivoDto? = null,
 )
 
 data class PropuestaLugarResponse(
@@ -101,6 +123,7 @@ data class PropuestaLugarResponse(
     val provinciaUbigeo: String? = null,
     val distrito: String? = null,
     val provincia: String? = null,
+    val guia: GuiaAtractivoDto? = null,
 )
 
 data class NegocioRequest(
