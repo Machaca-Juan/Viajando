@@ -14,6 +14,7 @@ import com.example.viajando.feature.cuentas.data.remote.dto.NegocioRequest
 import com.example.viajando.feature.cuentas.data.remote.dto.NegocioResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.PropuestaLugarResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudResponsableRequest
+import com.example.viajando.feature.cuentas.data.remote.dto.BorradorNegocioEnvelope
 import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudResponsableResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudAdminResponse
@@ -22,6 +23,9 @@ import com.example.viajando.feature.cuentas.data.remote.dto.RecuperarCuentaReque
 import com.example.viajando.feature.cuentas.data.remote.dto.RecuperarCuentaResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.PublicacionLugarRequest
 import com.example.viajando.feature.cuentas.data.remote.dto.PublicacionLugarResponse
+import com.example.viajando.feature.explorar.data.remote.dto.LugarDto
+import com.example.viajando.feature.viaje.data.remote.dto.DetalleItinerarioGuardadoDto
+import com.example.viajando.feature.viaje.data.remote.dto.ItinerarioGuardadoDto
 import retrofit2.http.Query
 import retrofit2.http.PUT
 import okhttp3.OkHttpClient
@@ -30,6 +34,7 @@ import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.PATCH
@@ -83,6 +88,38 @@ interface CuentasApi {
         @Body solicitud: ActualizarRolRequest
     ): Response<ActualizarRolResponse>
 
+    @GET("me/favoritos")
+    suspend fun listarFavoritos(
+        @Header("Authorization") autorizacion: String,
+        @Query("limite") limite: Int,
+        @Query("offset") offset: Int,
+    ): Response<List<LugarDto>>
+
+    @PUT("me/favoritos/{id}")
+    suspend fun guardarFavorito(
+        @Header("Authorization") autorizacion: String,
+        @Path("id") id: Long,
+    ): Response<Unit>
+
+    @DELETE("me/favoritos/{id}")
+    suspend fun quitarFavorito(
+        @Header("Authorization") autorizacion: String,
+        @Path("id") id: Long,
+    ): Response<Unit>
+
+    @GET("itinerarios")
+    suspend fun listarItinerarios(
+        @Header("Authorization") autorizacion: String,
+        @Query("limite") limite: Int,
+        @Query("offset") offset: Int,
+    ): Response<List<ItinerarioGuardadoDto>>
+
+    @GET("itinerarios/{id}")
+    suspend fun obtenerItinerario(
+        @Header("Authorization") autorizacion: String,
+        @Path("id") id: Long,
+    ): Response<DetalleItinerarioGuardadoDto>
+
     @GET("categorias")
     suspend fun listarCategorias(@Query("grupo") grupo: String): Response<List<CategoriaResponse>>
 
@@ -116,6 +153,11 @@ interface CuentasApi {
     suspend fun listarMisNegocios(
         @Header("Authorization") autorizacion: String
     ): Response<List<NegocioResponse>>
+
+    @GET("me/borrador-negocio")
+    suspend fun obtenerBorradorNegocio(
+        @Header("Authorization") autorizacion: String,
+    ): Response<BorradorNegocioEnvelope>
 
     @POST("me/negocios")
     suspend fun crearNegocio(

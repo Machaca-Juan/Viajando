@@ -60,6 +60,17 @@ class LoginViewModel @Inject constructor(
         _estado.value = EstadoLogin.Autenticado(usuario)
     }
 
+    fun descartarError() {
+        if (_estado.value is EstadoLogin.Error) _estado.value = EstadoLogin.Inicial
+    }
+
+    fun sesionVencida(usuarioId: Long) {
+        val actual = _estado.value as? EstadoLogin.Autenticado
+        if (actual?.usuario?.id == usuarioId) {
+            _estado.value = EstadoLogin.Error("Tu sesión caducó. Inicia sesión nuevamente.")
+        }
+    }
+
     fun ingresar(correo: String, contrasena: String) {
         val actual = _estado.value
         if (actual != EstadoLogin.Inicial && actual !is EstadoLogin.Error) return

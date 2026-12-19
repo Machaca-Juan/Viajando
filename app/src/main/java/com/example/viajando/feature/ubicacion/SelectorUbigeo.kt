@@ -8,9 +8,10 @@ import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.example.viajando.ui.components.ViajandoBotonTexto
 import com.example.viajando.ui.components.ViajandoSelector
 import com.example.viajando.ui.theme.ViajandoEspacios
 
@@ -24,6 +25,7 @@ internal fun SelectorUbigeo(
     onReintentar: () -> Unit,
     habilitado: Boolean = true,
     esFiltro: Boolean = false,
+    acento: Color = MaterialTheme.colorScheme.tertiary,
 ) {
     val provincia = estado.provincias.firstOrNull { it.ubigeo == provinciaUbigeo }
     val provincias = estado.provincias.map { it.ubigeo to it.nombre }
@@ -43,6 +45,7 @@ internal fun SelectorUbigeo(
             icono = Icons.Outlined.Map,
             modifier = Modifier.fillMaxWidth(),
             habilitado = habilitado,
+            acento = acento,
         )
         ViajandoSelector(
             etiqueta = "Distrito",
@@ -58,10 +61,11 @@ internal fun SelectorUbigeo(
             icono = Icons.Outlined.Place,
             modifier = Modifier.fillMaxWidth(),
             habilitado = habilitado,
+            acento = acento,
         )
         estado.error?.let {
             Text(it, color = MaterialTheme.colorScheme.error)
-            TextButton(onClick = onReintentar, enabled = habilitado) { Text("Reintentar ubicaciones") }
+            ViajandoBotonTexto(onClick = onReintentar, enabled = habilitado) { Text("Reintentar ubicaciones") }
         }
     }
 }

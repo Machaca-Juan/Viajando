@@ -1,22 +1,22 @@
 package com.example.viajando.feature.cuentas.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,9 +33,11 @@ import com.example.viajando.feature.cuentas.data.remote.dto.NegocioResponse
 import com.example.viajando.feature.cuentas.model.Rol
 import com.example.viajando.feature.cuentas.model.Usuario
 import com.example.viajando.ui.components.ViajandoBackButton
+import com.example.viajando.ui.components.ViajandoBotonTexto
 import com.example.viajando.ui.components.ViajandoButton
 import com.example.viajando.ui.components.ViajandoCard
 import com.example.viajando.ui.components.ViajandoField
+import com.example.viajando.ui.components.ViajandoFiltro
 import com.example.viajando.ui.components.ViajandoPageTitle
 import com.example.viajando.ui.components.ViajandoStatusChip
 import com.example.viajando.ui.components.tipoTarjetaServicio
@@ -52,9 +54,9 @@ fun AdministracionUsuariosScreen(
     onVolver: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        ViajandoPageTitle("Administración")
+        ViajandoPageTitle("Administración", icono = Icons.Outlined.ManageAccounts)
         ViajandoBackButton(
-            texto = "Volver al perfil",
+            texto = "Volver al modo viajero",
             onClick = onVolver,
             modifier = Modifier.padding(
                 horizontal = ViajandoEspacios.pantalla,
@@ -69,9 +71,12 @@ fun AdministracionUsuariosScreen(
             EstadoAdministracionUsuarios.SinPermiso ->
                 Text("Tu cuenta no tiene permiso para ver esta lista.", modifier = Modifier.padding(ViajandoEspacios.pantalla))
 
+            EstadoAdministracionUsuarios.SesionVencida ->
+                Text("Tu sesión caducó.", modifier = Modifier.padding(ViajandoEspacios.pantalla))
+
             is EstadoAdministracionUsuarios.Error -> {
                 Text(estado.mensaje, modifier = Modifier.padding(ViajandoEspacios.pantalla), color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = onReintentar, modifier = Modifier.padding(horizontal = ViajandoEspacios.pantalla)) {
+                ViajandoBotonTexto(onClick = onReintentar, modifier = Modifier.padding(horizontal = ViajandoEspacios.pantalla)) {
                     Text("Reintentar")
                 }
             }
@@ -156,26 +161,28 @@ private fun ListaAdministracion(
         contentPadding = PaddingValues(ViajandoEspacios.pantalla),
         verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.contenido),
     ) {
-        item { Text("Negocios registrados", style = MaterialTheme.typography.titleLarge) }
         item {
-            ViajandoField(
-                value = buscar,
-                onValueChange = { buscar = it },
-                label = "Buscar negocio o responsable",
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        item {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno),
-            ) {
-                FiltroNegocios.entries.forEach { opcion ->
-                    FilterChip(
-                        selected = filtro == opcion,
-                        onClick = { filtro = opcion },
-                        label = { Text(opcion.etiqueta) },
-                    )
+            ViajandoCard(Modifier.fillMaxWidth()) {
+                Text("Negocios registrados", style = MaterialTheme.typography.titleLarge)
+                ViajandoField(
+                    value = buscar,
+                    onValueChange = { buscar = it },
+                    label = "Buscar negocio o responsable",
+                    modifier = Modifier.fillMaxWidth(),
+                    acentoBorde = MaterialTheme.colorScheme.outline,
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno),
+                ) {
+                    FiltroNegocios.entries.forEach { opcion ->
+                        ViajandoFiltro(
+                            selected = filtro == opcion,
+                            onClick = { filtro = opcion },
+                            label = { Text(opcion.etiqueta) },
+                            dorado = true,
+                        )
+                    }
                 }
             }
         }
@@ -207,10 +214,10 @@ private fun ListaAdministracion(
                 Text(solicitud.correo)
                 Text(solicitud.motivo)
                 Row(horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno)) {
-                    TextButton(onClick = { onResolverSolicitud(solicitud.id, true) }, enabled = !estado.procesando) {
+                    ViajandoBotonTexto(onClick = { onResolverSolicitud(solicitud.id, true) }, enabled = !estado.procesando) {
                         Text("Aprobar")
                     }
-                    TextButton(onClick = { onResolverSolicitud(solicitud.id, false) }, enabled = !estado.procesando) {
+                    ViajandoBotonTexto(onClick = { onResolverSolicitud(solicitud.id, false) }, enabled = !estado.procesando) {
                         Text("Rechazar")
                     }
                 }
@@ -232,13 +239,16 @@ private fun ListaAdministracion(
 
         item { Text("Usuarios", style = MaterialTheme.typography.titleLarge) }
         items(estado.usuarios, key = { "usuario-${it.id}" }) { usuario ->
-            ViajandoCard(modifier = Modifier.fillMaxWidth()) {
+            ViajandoCard(
+                modifier = Modifier.fillMaxWidth(),
+                bordePersonalizado = MaterialTheme.colorScheme.outline,
+            ) {
                 Text(usuario.nombre, style = MaterialTheme.typography.titleMedium)
                 Text(usuario.correo)
                 Text("Rol: ${usuario.rol.name.lowercase().replace('_', ' ')}")
-                if (usuario.rol != Rol.ADMINISTRADOR) {
-                    TextButton(onClick = { onCambiarRol(usuario) }, enabled = !estado.procesando) {
-                        Text(if (usuario.rol == Rol.RESPONSABLE_NEGOCIO) "Quitar rol de responsable" else "Hacer responsable")
+                if (usuario.rol == Rol.RESPONSABLE_NEGOCIO) {
+                    ViajandoBotonTexto(onClick = { onCambiarRol(usuario) }, enabled = !estado.procesando) {
+                        Text("Quitar rol de responsable")
                     }
                 }
             }
@@ -270,7 +280,7 @@ private fun FichaAdministracion(
             ficha.contacto?.let { Text("Contacto: $it") }
             Row(horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno)) {
                 ViajandoButton(texto = "Publicar", onClick = onPublicar, enabled = !procesando)
-                TextButton(onClick = onRechazar, enabled = !procesando) { Text("Rechazar") }
+                ViajandoBotonTexto(onClick = onRechazar, enabled = !procesando) { Text("Rechazar") }
             }
         }
     }
@@ -317,13 +327,13 @@ private fun DialogoRechazarFicha(
             }
         },
         confirmButton = {
-            TextButton(
+            ViajandoBotonTexto(
                 enabled = !procesando && motivo.trim().length in 5..500,
                 onClick = { enviado = true; onConfirmar(motivo.trim()) },
             ) { Text(if (procesando) "Rechazando…" else "Confirmar rechazo") }
         },
         dismissButton = {
-            TextButton(onClick = onCerrar, enabled = !procesando) { Text("Cancelar") }
+            ViajandoBotonTexto(onClick = onCerrar, enabled = !procesando) { Text("Cancelar") }
         },
     )
 }

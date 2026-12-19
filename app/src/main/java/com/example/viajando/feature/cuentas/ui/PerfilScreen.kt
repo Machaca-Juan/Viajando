@@ -1,33 +1,36 @@
 package com.example.viajando.feature.cuentas.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AddLocationAlt
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.AddLocationAlt
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.ManageAccounts
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,12 +38,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.example.viajando.feature.cuentas.model.Rol
 import com.example.viajando.ui.components.ViajandoBackButton
+import com.example.viajando.ui.components.ViajandoBotonTexto
 import com.example.viajando.ui.components.ViajandoButton
+import com.example.viajando.ui.components.ViajandoButtonAcento
 import com.example.viajando.ui.components.ViajandoCard
-import com.example.viajando.ui.components.ViajandoCardTipo
 import com.example.viajando.ui.components.ViajandoField
 import com.example.viajando.ui.components.ViajandoPageTitle
 import com.example.viajando.ui.components.ViajandoStatusChip
@@ -52,11 +58,15 @@ fun PerfilScreen(
     onGuardarNombre: (String) -> Unit,
     onActualizarPerfil: () -> Unit,
     onCerrarSesion: () -> Unit,
-    onAdministrarUsuarios: () -> Unit,
+    onCambiarModoAdministracion: () -> Unit,
     onCambiarModoNegocio: () -> Unit,
+    onAbrirSolicitudNegocio: () -> Unit,
     onAbrirPropuestas: (Boolean) -> Unit,
+    onFavoritos: () -> Unit,
+    onItinerarios: () -> Unit,
     solicitudResponsable: SolicitudResponsableViewModel,
     modoNegocio: Boolean = false,
+    modoAdministracion: Boolean = false,
 ) {
     val usuario = sesion.usuario
     val ocupado = sesion.guardandoNombre || sesion.actualizandoPerfil
@@ -126,7 +136,7 @@ fun PerfilScreen(
                             !ocupado,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    TextButton(
+                    ViajandoBotonTexto(
                         onClick = {
                             nombreEditado = usuario.nombre
                             editandoNombre = false
@@ -134,13 +144,17 @@ fun PerfilScreen(
                         enabled = !sesion.guardandoNombre,
                     ) { Text("Cancelar") }
                 } else {
-                    TextButton(onClick = { editandoNombre = true }, enabled = !ocupado) {
-                        Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(ViajandoEspacios.pequeno))
+                    ViajandoBotonTexto(onClick = { editandoNombre = true }, enabled = !ocupado, icono = Icons.Outlined.Edit) {
                         Text("Editar nombre")
                     }
                 }
                 sesion.aviso?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+
+            ViajandoCard(modifier = Modifier.fillMaxWidth()) {
+                AccesoGuardado("Mis favoritos", Icons.Outlined.FavoriteBorder, onFavoritos)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                AccesoGuardado("Mis itinerarios", Icons.Outlined.CalendarMonth, onItinerarios)
             }
 
             ViajandoCard(modifier = Modifier.fillMaxWidth()) {
@@ -150,50 +164,77 @@ fun PerfilScreen(
                     icono = Icons.Outlined.AddLocationAlt,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextButton(onClick = { onAbrirPropuestas(false) }) { Text("Mis propuestas") }
+                ViajandoBotonTexto(
+                    onClick = { onAbrirPropuestas(false) },
+                    icono = Icons.AutoMirrored.Outlined.ListAlt,
+                ) { Text("Mis propuestas") }
             }
 
-            when (usuario.rol) {
-                Rol.USUARIO -> ViajandoCard(tipo = ViajandoCardTipo.DESTACADA) {
-                    SolicitudResponsableCard(
+            ViajandoCard(modifier = Modifier.fillMaxWidth()) {
+                when (usuario.rol) {
+                    Rol.USUARIO -> SolicitudResponsableCard(
                         viewModel = solicitudResponsable,
                         actualizandoPerfil = ocupado,
                         onActualizarPerfil = onActualizarPerfil,
+                        onAbrirSolicitud = onAbrirSolicitudNegocio,
                     )
+                    Rol.RESPONSABLE_NEGOCIO -> if (modoNegocio) {
+                        ViajandoBackButton(
+                            texto = "Volver al modo viajero",
+                            onClick = onCambiarModoNegocio,
+                            enabled = !sesion.guardandoNombre,
+                        )
+                    } else {
+                        ViajandoButton(
+                            texto = "Gestionar mis negocios",
+                            onClick = onCambiarModoNegocio,
+                            enabled = !sesion.guardandoNombre,
+                            modifier = Modifier.fillMaxWidth(),
+                            icono = Icons.Outlined.Storefront,
+                            acento = ViajandoButtonAcento.TURQUESA,
+                        )
+                    }
+                    Rol.ADMINISTRADOR -> if (modoAdministracion) {
+                        ViajandoBackButton(
+                            texto = "Volver al modo viajero",
+                            onClick = onCambiarModoAdministracion,
+                            enabled = !sesion.guardandoNombre,
+                        )
+                    } else {
+                        ViajandoButton(
+                            texto = "Entrar al modo administración",
+                            onClick = onCambiarModoAdministracion,
+                            icono = Icons.Outlined.ManageAccounts,
+                            enabled = !sesion.guardandoNombre,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
-                Rol.RESPONSABLE_NEGOCIO -> if (modoNegocio) {
-                    ViajandoBackButton(
-                        texto = "Volver al modo viajero",
-                        onClick = onCambiarModoNegocio,
-                        enabled = !sesion.guardandoNombre,
-                    )
-                } else {
-                    ViajandoButton(
-                        texto = "Gestionar mis negocios",
-                        onClick = onCambiarModoNegocio,
-                        enabled = !sesion.guardandoNombre,
-                        modifier = Modifier.fillMaxWidth(),
-                        icono = Icons.Outlined.Storefront,
-                    )
-                }
-                Rol.ADMINISTRADOR -> ViajandoButton(
-                    texto = "Administrar usuarios y negocios",
-                    onClick = onAdministrarUsuarios,
-                    enabled = !sesion.guardandoNombre,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
 
-            TextButton(
-                onClick = onCerrarSesion,
-                enabled = !ocupado,
-                modifier = Modifier.align(Alignment.Start),
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) {
-                Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(ViajandoEspacios.pequeno))
-                Text("Cerrar sesión")
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                ViajandoBotonTexto(
+                    onClick = onCerrarSesion,
+                    enabled = !ocupado,
+                    modifier = Modifier.align(Alignment.Start),
+                    icono = Icons.AutoMirrored.Outlined.Logout,
+                ) {
+                    Text("Cerrar sesión")
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun AccesoGuardado(texto: String, icono: ImageVector, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.contenido),
+    ) {
+        Icon(icono, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Text(texto, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

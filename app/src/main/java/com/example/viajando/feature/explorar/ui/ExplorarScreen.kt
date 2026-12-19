@@ -1,7 +1,7 @@
 package com.example.viajando.feature.explorar.ui
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -21,20 +22,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,21 +49,26 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.viajando.R
-import com.example.viajando.feature.ubicacion.UbigeosViewModel
 import com.example.viajando.feature.explorar.model.Lugar
 import com.example.viajando.feature.explorar.model.TipoLugar
+import com.example.viajando.feature.ubicacion.UbigeosViewModel
+import com.example.viajando.ui.components.ViajandoBotonConBorde
+import com.example.viajando.ui.components.ViajandoBotonTexto
 import com.example.viajando.ui.components.ViajandoButton
+import com.example.viajando.ui.components.ViajandoButtonAcento
+import com.example.viajando.ui.components.ViajandoButtonEstilo
 import com.example.viajando.ui.components.ViajandoCard
 import com.example.viajando.ui.components.ViajandoCardTipo
 import com.example.viajando.ui.components.ViajandoField
+import com.example.viajando.ui.components.ViajandoFiltro
 import com.example.viajando.ui.components.ViajandoIcono
 import com.example.viajando.ui.components.ViajandoPageTitle
 import com.example.viajando.ui.components.ViajandoStatusChip
@@ -79,6 +84,8 @@ fun ExplorarScreen(
     viewModel: ExplorarViewModel = hiltViewModel(),
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
+    val enNegocios = estado.tipo == TipoLugar.NEGOCIO
+    val acentoCatalogo = if (enNegocios) ViajandoButtonAcento.TURQUESA else ViajandoButtonAcento.ROSA
     var mostrarFiltros by rememberSaveable { mutableStateOf(false) }
     if (mostrarFiltros) {
         val ubicaciones = hiltViewModel<UbigeosViewModel>()
@@ -123,7 +130,7 @@ fun ExplorarScreen(
                         )
                     }
                     if (estado.tipo != null) {
-                        TextButton(onClick = { viewModel.onTipo(null) }) { Text("Ver todo") }
+                        ViajandoBotonTexto(onClick = { viewModel.onTipo(null) }) { Text("Ver todo") }
                     }
                 }
             }
@@ -134,22 +141,18 @@ fun ExplorarScreen(
                     onValueChange = viewModel::onBusqueda,
                     label = "Buscar por nombre, categoría o ubicación",
                     modifier = Modifier.fillMaxWidth(),
+                    acentoBorde = MaterialTheme.colorScheme.outline,
                 )
             }
 
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = { mostrarFiltros = true }) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Outlined.Tune, contentDescription = null)
-                            Text("Búsqueda avanzada")
-                        }
-                    }
+                    ViajandoBotonConBorde(
+                        onClick = { mostrarFiltros = true },
+                        icono = Icons.Outlined.Tune,
+                    ) { Text("Búsqueda avanzada") }
                     if (estado.avanzados.activo) {
-                        TextButton(onClick = viewModel::limpiarAvanzados) { Text("Quitar filtros") }
+                        ViajandoBotonTexto(onClick = viewModel::limpiarAvanzados) { Text("Quitar filtros") }
                     }
                 }
             }
@@ -157,9 +160,9 @@ fun ExplorarScreen(
             if (estado.tipo != null && estado.categorias.isNotEmpty()) {
                 item {
                     FilaDeFiltros {
-                        FiltroChip("Todas", estado.categoria == null) { viewModel.onCategoria(null) }
+                        FiltroChip("Todas", estado.categoria == null, acentoCatalogo) { viewModel.onCategoria(null) }
                         estado.categorias.forEach { categoria ->
-                            FiltroChip(categoria, estado.categoria == categoria) {
+                            FiltroChip(categoria, estado.categoria == categoria, acentoCatalogo) {
                                 viewModel.onCategoria(categoria)
                             }
                         }
@@ -183,6 +186,8 @@ fun ExplorarScreen(
                         ViajandoButton(
                             texto = "Reintentar",
                             onClick = viewModel::cargar,
+                            icono = Icons.Outlined.Refresh,
+                            estilo = ViajandoButtonEstilo.BORDE,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -202,7 +207,7 @@ fun ExplorarScreen(
             }
 
             item { TarjetaProximoViaje(onPlanificarViaje) }
-            item { TextButton(onClick = onAbrirGrupos) { Text("Lugares y ofertas") } }
+            item { ViajandoBotonTexto(onClick = onAbrirGrupos, icono = Icons.AutoMirrored.Outlined.ArrowForward) { Text("Lugares y ofertas") } }
         }
     }
 }
@@ -218,24 +223,30 @@ private fun AccesoCatalogo(
     turquesa: Boolean = false,
 ) {
     val esquema = MaterialTheme.colorScheme
-    val acento = if (turquesa) esquema.tertiary else esquema.secondary
+    val forma = MaterialTheme.shapes.medium
+    val borde = if (turquesa) esquema.tertiary else esquema.secondary
     val fondo = if (turquesa) esquema.tertiaryContainer else esquema.secondaryContainer
     val texto = if (turquesa) esquema.onTertiaryContainer else esquema.onSecondaryContainer
-    val forma = MaterialTheme.shapes.medium
     Surface(
         modifier = modifier.clip(forma).selectable(
             selected = seleccionado, role = Role.RadioButton, onClick = onClick,
         ),
         shape = forma,
-        color = lerp(esquema.surface, fondo, if (seleccionado) 1f else 0.50f),
+        color = if (seleccionado) fondo else lerp(esquema.surface, fondo, 0.55f),
         contentColor = texto,
-        border = BorderStroke(if (seleccionado) 2.dp else 1.dp, acento),
+        border = BorderStroke(if (seleccionado) 2.dp else 1.dp, borde),
     ) {
         Column(
             modifier = Modifier.heightIn(min = 115.dp).padding(ViajandoEspacios.contenido),
             verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.minimo),
         ) {
-            Icon(icono, contentDescription = null, modifier = Modifier.size(24.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(icono, contentDescription = null, modifier = Modifier.size(24.dp))
+                if (seleccionado) {
+                    Spacer(Modifier.weight(1f))
+                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
+            }
             Text(titulo, style = MaterialTheme.typography.titleMedium)
             Text(ejemplo, style = MaterialTheme.typography.bodySmall)
         }
@@ -251,15 +262,17 @@ private fun FilaDeFiltros(contenido: @Composable () -> Unit) {
 }
 
 @Composable
-private fun FiltroChip(texto: String, seleccionado: Boolean, onClick: () -> Unit) {
-    FilterChip(
+private fun FiltroChip(
+    texto: String,
+    seleccionado: Boolean,
+    acento: ViajandoButtonAcento,
+    onClick: () -> Unit,
+) {
+    ViajandoFiltro(
         selected = seleccionado,
         onClick = onClick,
         label = { Text(texto) },
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            selectedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        ),
+        acento = acento,
     )
 }
 
@@ -269,8 +282,11 @@ private fun TarjetaLugar(lugar: Lugar, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .clickable(onClickLabel = "Ver detalle de ${lugar.nombre}", onClick = onClick),
-        tipo = tipoTarjetaServicio(lugar.categoria),
+            .clickable(role = Role.Button, onClickLabel = "Ver detalle de ${lugar.nombre}", onClick = onClick),
+        tipo = tipoTarjetaServicio(
+            lugar.categoria,
+            if (lugar.tipo == TipoLugar.NEGOCIO) ViajandoCardTipo.DESTACADA else ViajandoCardTipo.CULTURA,
+        ),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -282,6 +298,12 @@ private fun TarjetaLugar(lugar: Lugar, onClick: () -> Unit) {
                 modifier = Modifier.weight(1f),
             )
             ViajandoStatusChip(if (lugar.tipo == TipoLugar.NEGOCIO) "Negocio" else "Atractivo")
+            Icon(
+                Icons.AutoMirrored.Outlined.ArrowForward,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         Text(
             listOfNotNull(lugar.categoria, lugar.distrito ?: lugar.zona, lugar.provincia)
@@ -330,6 +352,8 @@ private fun TarjetaProximoViaje(onPlanificarViaje: () -> Unit) {
         ViajandoButton(
             texto = "Ir a Mis viajes",
             onClick = onPlanificarViaje,
+            icono = Icons.AutoMirrored.Outlined.ArrowForward,
+            estilo = ViajandoButtonEstilo.BORDE,
             modifier = Modifier.fillMaxWidth(),
         )
     }

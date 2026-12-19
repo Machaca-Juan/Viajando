@@ -33,7 +33,6 @@ data class CrearCuentaResponse(
     val nombre: String,
     val correo: String,
     val rol: String,
-    val codigoRecuperacion: String
 )
 
 data class UsuarioAdminResponse(
@@ -145,6 +144,7 @@ data class NegocioRequest(
     val fotoAdjunta: String? = null,
     val quitarFotoAdjunta: Boolean? = null,
     val distritoUbigeo: String? = null,
+    val solicitudId: Long? = null,
 )
 
 data class NegocioResponse(
@@ -176,7 +176,33 @@ data class NegocioResponse(
     val provincia: String? = null,
 )
 
-data class SolicitudResponsableRequest(val motivo: String)
+data class DatosSolicitudNegocio(
+    val nombre: String,
+    val subtipo: String,
+    val categoriaId: Long,
+    val distritoUbigeo: String,
+    val contacto: String,
+    val categoriaPersonalizada: String? = null,
+)
+
+data class BorradorNegocioResponse(
+    val solicitudId: Long,
+    val nombre: String,
+    val contacto: String,
+    val subtipo: String? = null,
+    val categoriaId: Long? = null,
+    val categoriaNombre: String? = null,
+    val categoriaPersonalizada: String? = null,
+    val distritoUbigeo: String? = null,
+    val provinciaUbigeo: String? = null,
+    val distrito: String? = null,
+    val provincia: String? = null,
+    val tipoAnterior: String? = null,
+    val distritoAnterior: String? = null,
+)
+
+data class BorradorNegocioEnvelope(val borrador: BorradorNegocioResponse?)
+data class SolicitudResponsableRequest(val datosNegocio: DatosSolicitudNegocio)
 data class SolicitudResponsableResponse(val id: Long, val estado: String)
 data class SolicitudResponse(
     val id: Long,

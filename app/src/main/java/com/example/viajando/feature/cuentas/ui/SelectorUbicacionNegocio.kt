@@ -29,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -62,8 +61,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.viajando.feature.cuentas.model.CoordenadasNegocio
+import com.example.viajando.ui.components.ViajandoBotonTexto
 import com.example.viajando.ui.components.ViajandoButton
 import com.example.viajando.ui.theme.ViajandoEspacios
+import java.util.concurrent.Executor
+import kotlin.coroutines.resume
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -76,8 +78,6 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
-import kotlin.coroutines.resume
-import java.util.concurrent.Executor
 
 private const val ESTILO_MAPA = "https://tiles.openfreemap.org/styles/liberty"
 private const val PRECISION_PIN_METROS = 50f
@@ -254,7 +254,7 @@ private fun ContenidoSelectorUbicacion(
                             "No se pudo cargar el mapa. Revisa tu conexión o usa Ubicación avanzada en el formulario.",
                             textAlign = TextAlign.Center,
                         )
-                        TextButton(onClick = {
+                        ViajandoBotonTexto(onClick = {
                             estadoMapa = EstadoMapa.CARGANDO
                             reintentos++
                         }) {
@@ -269,7 +269,7 @@ private fun ContenidoSelectorUbicacion(
             Text(creditosMapa, style = MaterialTheme.typography.labelSmall)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { usarMiUbicacion() }, enabled = !esperandoUbicacion) {
+            ViajandoBotonTexto(onClick = { usarMiUbicacion() }, enabled = !esperandoUbicacion) {
                 Icon(Icons.Outlined.MyLocation, contentDescription = null)
                 Text(
                     if (esperandoUbicacion) "Buscando ubicación…" else "Usar mi ubicación",
@@ -289,7 +289,7 @@ private fun ContenidoSelectorUbicacion(
             enabled = estadoMapa == EstadoMapa.LISTO && eligioPunto && !moviendoMapa && !esperandoUbicacion,
             modifier = Modifier.fillMaxWidth(),
         )
-        TextButton(onClick = onCerrar, modifier = Modifier.fillMaxWidth()) { Text("Cancelar") }
+        ViajandoBotonTexto(onClick = onCerrar, modifier = Modifier.fillMaxWidth()) { Text("Cancelar") }
     }
 }
 

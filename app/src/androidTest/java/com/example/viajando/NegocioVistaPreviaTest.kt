@@ -15,9 +15,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import com.example.viajando.feature.cuentas.data.remote.dto.CategoriaResponse
+import com.example.viajando.feature.cuentas.data.remote.dto.BorradorNegocioResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.NegocioRequest
 import com.example.viajando.feature.cuentas.ui.EstadoMisNegocios
 import com.example.viajando.feature.cuentas.ui.NegocioFormulario
+import com.example.viajando.feature.ubicacion.DistritoUbigeo
+import com.example.viajando.feature.ubicacion.EstadoUbigeos
+import com.example.viajando.feature.ubicacion.ProvinciaUbigeo
 import com.example.viajando.ui.theme.ViajandoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -26,6 +30,36 @@ import org.junit.Test
 class NegocioVistaPreviaTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun reutilizaLosDatosAprobadosYDejaLosCamposRestantesVacios() {
+        val borrador = BorradorNegocioResponse(
+            solicitudId = 8, nombre = "Café de la solicitud", contacto = "cafe@example.com",
+            subtipo = "SERVICIO", categoriaId = 2, distritoUbigeo = "211101", provinciaUbigeo = "2111",
+        )
+        compose.setContent {
+            ViajandoTheme {
+                NegocioFormulario(
+                    form = EstadoMisNegocios.Formulario(
+                        negocio = null, categorias = listOf(CategoriaResponse(2, "Comida y bebidas", admiteServicio = 1)),
+                        borrador = borrador, completarBorrador = true,
+                    ),
+                    onPrepararVistaPrevia = {},
+                    onVolverAEditar = {},
+                    onConfirmarEnvio = {},
+                    onCancelar = {},
+                    ubigeos = EstadoUbigeos(provincias = listOf(
+                        ProvinciaUbigeo("2111", "San Román", listOf(DistritoUbigeo("211101", "Juliaca"))),
+                    )),
+                )
+            }
+        }
+        compose.onNodeWithText("Café de la solicitud").assertIsDisplayed()
+        compose.onNodeWithText("Comida y bebidas").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Juliaca").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("cafe@example.com").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Horario de atención").performScrollTo().assertIsDisplayed()
+    }
 
     @Test
     fun laVistaPreviaConservaElNombreLaCategoriaYLaUnidadDeCobro() {

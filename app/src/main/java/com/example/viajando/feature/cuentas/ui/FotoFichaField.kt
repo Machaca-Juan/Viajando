@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -28,6 +30,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.example.viajando.ui.components.ViajandoBotonConBorde
+import com.example.viajando.ui.components.ViajandoBotonTexto
 import com.example.viajando.ui.components.ViajandoField
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -83,13 +87,15 @@ internal fun FotoFichaField(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Foto (opcional)", style = MaterialTheme.typography.titleSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
+            ViajandoBotonConBorde(
                 onClick = { seleccionar.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 enabled = habilitado && !preparando,
+                icono = Icons.Outlined.PhotoLibrary,
             ) { Text("Del teléfono") }
-            TextButton(
+            ViajandoBotonTexto(
                 onClick = { mostrarEnlace = !mostrarEnlace },
                 enabled = habilitado && !preparando,
+                icono = Icons.Outlined.Link,
             ) { Text("Usar enlace") }
         }
         if (mostrarEnlace) {
@@ -115,9 +121,10 @@ internal fun FotoFichaField(
         val hayFotoGuardada = tieneAdjunta && !foto.quitarAdjunta && foto.archivo == null && foto.enlace.isBlank()
         if (hayFotoGuardada) Text("Foto del teléfono guardada")
         if (foto.archivo != null || foto.enlace.isNotBlank() || hayFotoGuardada) {
-            TextButton(
+            ViajandoBotonTexto(
                 onClick = { onCambiar(FotoFicha(quitarAdjunta = tieneAdjunta)) },
                 enabled = habilitado && !preparando,
+                icono = Icons.Outlined.Close,
             ) { Text("Quitar foto") }
         }
         if (preparando) Text("Preparando foto…")

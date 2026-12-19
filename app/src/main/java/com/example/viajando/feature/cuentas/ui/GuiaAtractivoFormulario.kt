@@ -5,11 +5,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +17,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import com.example.viajando.ui.components.ViajandoBotonTexto
+import com.example.viajando.ui.components.ViajandoDesplegable
 import com.example.viajando.ui.components.ViajandoField
 import com.example.viajando.ui.theme.ViajandoEspacios
 
@@ -28,13 +30,13 @@ internal fun GuiaAtractivoFormulario(
 ) {
     var expandida by rememberSaveable { mutableStateOf(guia != DatosGuiaAtractivo()) }
     SeccionFicha("Guía del visitante", Icons.Outlined.Explore, turquesa = true) {
-        OutlinedButton(
+        ViajandoDesplegable(
+            texto = if (expandida) "Ocultar campos de la guía" else "Completar guía (opcional)",
+            expandido = expandida,
             onClick = { expandida = !expandida },
-            enabled = habilitado,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(if (expandida) "Ocultar campos de la guía" else "Completar guía (opcional)")
-        }
+            habilitado = habilitado,
+            acento = MaterialTheme.colorScheme.tertiary,
+        )
         if (expandida) {
             Text("Condiciones de visita", style = MaterialTheme.typography.titleSmall)
             CampoGuia(
@@ -90,16 +92,18 @@ internal fun GuiaAtractivoFormulario(
                     "Duración de la actividad (min)", actividad.duracionMinutos, { cambiar(actividad.copy(duracionMinutos = it)) },
                     habilitado, teclado = KeyboardType.Number,
                 )
-                TextButton(
+                ViajandoBotonTexto(
                     onClick = {
                         onCambiar(guia.copy(actividades = guia.actividades.toMutableList().apply { removeAt(indice) }))
                     },
                     enabled = habilitado,
+                    icono = Icons.Outlined.Close,
                 ) { Text("Quitar actividad ${indice + 1}") }
             }
-            TextButton(
+            ViajandoBotonTexto(
                 onClick = { onCambiar(guia.copy(actividades = guia.actividades + DatosActividadGuia())) },
                 enabled = habilitado && guia.actividades.size < MAX_ELEMENTOS_GUIA,
+                icono = Icons.Outlined.Add,
             ) { Text("Agregar actividad") }
 
             Text("Antes de viajar", style = MaterialTheme.typography.titleSmall)
@@ -112,16 +116,18 @@ internal fun GuiaAtractivoFormulario(
                     },
                     habilitado, multilinea = true,
                 )
-                TextButton(
+                ViajandoBotonTexto(
                     onClick = {
                         onCambiar(guia.copy(recomendaciones = guia.recomendaciones.toMutableList().apply { removeAt(indice) }))
                     },
                     enabled = habilitado,
+                    icono = Icons.Outlined.Close,
                 ) { Text("Quitar recomendación ${indice + 1}") }
             }
-            TextButton(
+            ViajandoBotonTexto(
                 onClick = { onCambiar(guia.copy(recomendaciones = guia.recomendaciones + "")) },
                 enabled = habilitado && guia.recomendaciones.size < MAX_ELEMENTOS_GUIA,
+                icono = Icons.Outlined.Add,
             ) { Text("Agregar recomendación") }
         }
     }
