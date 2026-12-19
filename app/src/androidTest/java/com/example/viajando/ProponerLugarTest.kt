@@ -13,6 +13,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import com.example.viajando.feature.cuentas.data.remote.dto.CategoriaResponse
+import com.example.viajando.feature.ubicacion.DistritoUbigeo
+import com.example.viajando.feature.ubicacion.EstadoUbigeos
+import com.example.viajando.feature.ubicacion.ProvinciaUbigeo
 import com.example.viajando.feature.cuentas.data.remote.dto.PropuestaLugarResponse
 import com.example.viajando.feature.cuentas.ui.EstadoPropuestasLugar
 import com.example.viajando.feature.cuentas.ui.FormularioPropuestaLugar
@@ -39,6 +42,10 @@ class ProponerLugarTest {
                 PropuestaLugarFormulario(
                     formulario = formulario,
                     categorias = listOf(CategoriaResponse(2, "Cultura")),
+                    ubigeos = EstadoUbigeos(provincias = listOf(
+                        ProvinciaUbigeo("2101", "Puno", listOf(DistritoUbigeo("210104", "Atuncolla"))),
+                        ProvinciaUbigeo("2111", "San Román", listOf(DistritoUbigeo("211101", "Juliaca"))),
+                    )),
                     onCambiar = { formulario = it(formulario) },
                     onEnviar = { enviada = formulario },
                     onVolver = {},
@@ -54,12 +61,22 @@ class ProponerLugarTest {
         compose.onNodeWithText("Cultura").performClick()
         compose.onNode(hasSetTextAction() and hasText("Fecha inicial (AAAA-MM-DD)"))
             .performScrollTo().performTextReplacement("2027-02-02")
+        compose.onNodeWithText("Seleccionar provincia").performScrollTo().performClick()
+        compose.onNodeWithText("Puno").performClick()
+        compose.onNodeWithText("Seleccionar distrito").performScrollTo().performClick()
+        compose.onNodeWithText("Atuncolla").performClick()
+        compose.onNodeWithText("Puno").performScrollTo().performClick()
+        compose.onNodeWithText("San Román").performClick()
+        compose.onNodeWithText("Seleccionar distrito").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Juliaca").performClick()
         compose.onNodeWithText("Mostrar mi nombre cuando se publique").performScrollTo().performClick()
         compose.onNodeWithText("Enviar a revisión").performClick()
 
         compose.runOnIdle {
             val captura = checkNotNull(enviada)
             assertEquals("Fiesta de prueba", captura.nombre)
+            assertEquals("2111", captura.provinciaUbigeo)
+            assertEquals("211101", captura.distritoUbigeo)
             assertEquals(SubtipoPropuesta.FESTIVIDAD, captura.subtipo)
             assertEquals(2L, captura.categoriaId)
             assertEquals("2027-02-02", captura.fechaInicio)

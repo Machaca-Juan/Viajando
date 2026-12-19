@@ -13,7 +13,8 @@ class FormularioPropuestaLugarTest {
         categoriaId = 2,
         descripcion = "Celebración en la plaza.",
         direccion = "Plaza principal",
-        zona = "Puno",
+        provinciaUbigeo = "2101",
+        distritoUbigeo = "210104",
         latitud = "-15,84",
         longitud = "-70,02",
         subtipo = SubtipoPropuesta.FESTIVIDAD,
@@ -25,6 +26,8 @@ class FormularioPropuestaLugarTest {
             fechaInicio = "2027-02-02", fechaFin = "2027-02-10", mostrarCredito = true,
         ).solicitud(categorias)
 
+        assertEquals("210104", propuesta.distritoUbigeo)
+        assertNull(propuesta.zona)
         assertEquals(-15.84, propuesta.latitud, 0.0)
         assertEquals(-70.02, propuesta.longitud, 0.0)
         assertEquals("2027-02-02", propuesta.fechaInicio)

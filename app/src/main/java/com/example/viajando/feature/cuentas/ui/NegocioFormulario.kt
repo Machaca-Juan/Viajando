@@ -27,6 +27,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.viajando.feature.ubicacion.EstadoUbigeos
+import com.example.viajando.feature.ubicacion.SelectorUbigeo
 import com.example.viajando.ui.components.ViajandoButton
 import com.example.viajando.ui.components.ViajandoCard
 import com.example.viajando.ui.components.ViajandoField
@@ -40,7 +42,9 @@ fun NegocioFormulario(
     onPrepararVistaPrevia: (DatosFormularioNegocio) -> Unit,
     onVolverAEditar: () -> Unit,
     onConfirmarEnvio: () -> Unit,
-    onCancelar: () -> Unit
+    onCancelar: () -> Unit,
+    ubigeos: EstadoUbigeos = EstadoUbigeos(),
+    onRecargarUbigeos: () -> Unit = {},
 ) {
     val negocio = form.negocio
     var nombre by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.nombre.orEmpty()) }
@@ -51,7 +55,11 @@ fun NegocioFormulario(
     }
     var descripcion by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.descripcion.orEmpty()) }
     var direccion by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.direccion.orEmpty()) }
-    var zona by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.zona.orEmpty()) }
+    var provinciaUbigeo by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.provinciaUbigeo) }
+    var distritoUbigeo by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.distritoUbigeo) }
+    var zona by rememberSaveable(negocio?.id) {
+        mutableStateOf(negocio?.zona?.takeUnless { it.equals(negocio.distrito, ignoreCase = true) }.orEmpty())
+    }
     var latitud by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.latitud?.toString().orEmpty()) }
     var longitud by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.longitud?.toString().orEmpty()) }
     var precio by rememberSaveable(negocio?.id) {
@@ -76,6 +84,8 @@ fun NegocioFormulario(
     val categorias = form.categorias.filter { it.admiteOferta(subtipo) }
     val categoria = categorias.firstOrNull { it.id == categoriaId }
 
+    val provincia = ubigeos.provincias.firstOrNull { it.ubigeo == provinciaUbigeo }
+    val distrito = provincia?.distritos?.firstOrNull { it.ubigeo == distritoUbigeo }
     val vistaPrevia = form.vistaPrevia
     BackHandler {
         if (!form.guardando) {
@@ -88,6 +98,7 @@ fun NegocioFormulario(
             categoria = vistaPrevia.categoriaPersonalizada
                 ?: form.categorias.firstOrNull { it.id == vistaPrevia.categoriaId }?.nombre,
             fotoLocal = form.fotoLocal,
+            ubicacion = listOfNotNull(distrito?.nombre, provincia?.nombre).distinct().joinToString(" · "),
             fotoGuardada = negocio?.tieneFotoAdjunta == 1 && vistaPrevia.quitarFotoAdjunta != true,
             guardando = form.guardando,
             error = form.error,
@@ -193,6 +204,18 @@ fun NegocioFormulario(
             }
 
             SeccionFicha("Ubicación", Icons.Outlined.Place, turquesa = true) {
+                SelectorUbigeo(
+                    estado = ubigeos,
+                    provinciaUbigeo = provinciaUbigeo,
+                    distritoUbigeo = distritoUbigeo,
+                    onProvincia = {
+                        if (provinciaUbigeo != it) distritoUbigeo = null
+                        provinciaUbigeo = it
+                    },
+                    onDistrito = { distritoUbigeo = it },
+                    onReintentar = onRecargarUbigeos,
+                    habilitado = editable,
+                )
                 ViajandoField(
                     value = direccion,
                     onValueChange = { direccion = it },
@@ -206,7 +229,7 @@ fun NegocioFormulario(
                 ViajandoField(
                     value = zona,
                     onValueChange = { zona = it },
-                    label = "Zona o distrito",
+                    label = "Sector o referencia (opcional)",
                     acentoBorde = esquema.tertiary,
                     enabled = editable,
                     modifier = Modifier.fillMaxWidth(),
@@ -304,7 +327,7 @@ fun NegocioFormulario(
                                     precio = precio, unidadPrecio = unidadPrecio, horario = horario,
                                     contacto = contacto, foto = foto, subtipo = subtipo,
                                     categoriaPersonalizada = categoriaPersonalizada,
-                                    modalidad = modalidad.ifBlank { null },
+                                    modalidad = modalidad.ifBlank { null }, distritoUbigeo = distritoUbigeo,
                                 ),
                             )
                         },

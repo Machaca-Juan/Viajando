@@ -24,6 +24,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.example.viajando.feature.ubicacion.UbigeosViewModel
 import com.example.viajando.feature.cuentas.data.remote.dto.PropuestaLugarResponse
 import com.example.viajando.ui.components.ViajandoBackButton
 import com.example.viajando.ui.components.ViajandoButton
@@ -44,7 +46,11 @@ fun PropuestasLugarScreen(viewModel: PropuestasLugarViewModel, onVolver: () -> U
     Column(Modifier.fillMaxSize()) {
         if (formulario != null) {
             ViajandoPageTitle(if (formulario.original == null) "Proponer lugar" else "Editar propuesta")
+            val ubicaciones = hiltViewModel<UbigeosViewModel>()
+            val ubigeos by ubicaciones.estado.collectAsStateWithLifecycle()
             PropuestaLugarFormulario(
+                ubigeos = ubigeos,
+                onRecargarUbigeos = ubicaciones::cargar,
                 formulario = formulario,
                 categorias = estado.categorias,
                 onCambiar = viewModel::cambiarFormulario,
@@ -122,7 +128,8 @@ private fun TarjetaPropuesta(propuesta: PropuestaLugarResponse, habilitada: Bool
     ViajandoCard(modifier = Modifier.fillMaxWidth()) {
         Text(propuesta.nombre, style = MaterialTheme.typography.titleMedium)
         Text(
-            "${SubtipoPropuesta.deApi(propuesta.subtipo).etiqueta} · ${propuesta.zona}",
+            listOfNotNull(SubtipoPropuesta.deApi(propuesta.subtipo).etiqueta, propuesta.distrito ?: propuesta.zona, propuesta.provincia)
+                .distinct().joinToString(" · "),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         val estado = when (propuesta.estado) {

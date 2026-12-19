@@ -58,7 +58,7 @@ data class PropuestaLugarRequest(
     val categoriaId: Long,
     val descripcion: String,
     val direccion: String,
-    val zona: String,
+    val zona: String?,
     val latitud: Double,
     val longitud: Double,
     val subtipo: String,
@@ -72,6 +72,7 @@ data class PropuestaLugarRequest(
     val unidadPrecio: String?,
     val fotoAdjunta: String? = null,
     val quitarFotoAdjunta: Boolean? = null,
+    val distritoUbigeo: String? = null,
 )
 
 data class PropuestaLugarResponse(
@@ -96,6 +97,10 @@ data class PropuestaLugarResponse(
     val estado: String,
     val motivoRechazo: String?,
     val tieneFotoAdjunta: Int = 0,
+    val distritoUbigeo: String? = null,
+    val provinciaUbigeo: String? = null,
+    val distrito: String? = null,
+    val provincia: String? = null,
 )
 
 data class NegocioRequest(
@@ -103,7 +108,7 @@ data class NegocioRequest(
     val categoriaId: Long,
     val descripcion: String,
     val direccion: String,
-    val zona: String,
+    val zona: String?,
     val latitud: Double,
     val longitud: Double,
     val precioCentimos: Long?,
@@ -116,6 +121,7 @@ data class NegocioRequest(
     val modalidad: String? = null,
     val fotoAdjunta: String? = null,
     val quitarFotoAdjunta: Boolean? = null,
+    val distritoUbigeo: String? = null,
 )
 
 data class NegocioResponse(
@@ -141,6 +147,10 @@ data class NegocioResponse(
     val categoriaPersonalizada: String? = null,
     val modalidad: String? = null,
     val tieneFotoAdjunta: Int = 0,
+    val distritoUbigeo: String? = null,
+    val provinciaUbigeo: String? = null,
+    val distrito: String? = null,
+    val provincia: String? = null,
 )
 
 data class SolicitudResponsableRequest(val motivo: String)

@@ -106,7 +106,9 @@ private fun ContenidoLugar(lugar: Lugar) {
     ViajandoCard(modifier = Modifier.fillMaxWidth()) {
         Text("Información", style = MaterialTheme.typography.titleMedium)
         DatoFila("Precio", lugar.textoPrecio())
-        DatoFila("Zona", lugar.zona)
+        DatoFila("Provincia", lugar.provincia)
+        DatoFila("Distrito", lugar.distrito)
+        if (!lugar.zona.equals(lugar.distrito, ignoreCase = true)) DatoFila("Sector o referencia", lugar.zona)
         DatoFila("Dirección", lugar.direccion)
         if (lugar.tipo == TipoLugar.NEGOCIO) {
             DatoFila("Horario", lugar.horario)

@@ -59,6 +59,9 @@ class CatalogoRepositoryTest {
     private fun repositorio(listar: suspend () -> List<LugarDto>) =
         CatalogoRepository(object : CatalogoApi {
             override suspend fun listarLugares() = Response.success(listar())
+            override suspend fun buscarLugares(filtros: Map<String, String>) = Response.success(listar())
+            override suspend fun listarProvincias() =
+                Response.success(emptyList<com.example.viajando.feature.ubicacion.ProvinciaUbigeo>())
             override suspend fun obtenerLugar(id: Long): Response<LugarDto> =
                 error("La prueba solo consulta el catálogo.")
         })

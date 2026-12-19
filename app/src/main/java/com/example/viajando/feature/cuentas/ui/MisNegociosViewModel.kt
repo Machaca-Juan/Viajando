@@ -106,7 +106,7 @@ class MisNegociosViewModel @Inject constructor(private val repositorio: UsuarioR
             descripcion.trim().length > 2000 -> "La descripción no puede superar 2000 caracteres."
             direccion.isBlank() -> "Escribe la dirección."
             direccion.trim().length > 200 -> "La dirección no puede superar 200 caracteres."
-            zona.isBlank() -> "Escribe la zona o distrito."
+            distritoUbigeo == null -> "Selecciona la provincia y el distrito."
             zona.trim().length > 100 -> "La zona no puede superar 100 caracteres."
             coordenadas == null -> "Confirma el pin en el mapa o escribe coordenadas válidas en Ubicación avanzada."
             precioLimpio.isNotEmpty() && centimos == null -> "El precio debe tener máximo dos decimales."
@@ -131,7 +131,8 @@ class MisNegociosViewModel @Inject constructor(private val repositorio: UsuarioR
 
         val solicitud = NegocioRequest(
             nombre = nombre.trim(), categoriaId = categoriaId!!,
-            descripcion = descripcion.trim(), direccion = direccion.trim(), zona = zona.trim(),
+            descripcion = descripcion.trim(), direccion = direccion.trim(), zona = zona.trim().ifEmpty { null },
+            distritoUbigeo = distritoUbigeo,
             latitud = coordenadas!!.latitud, longitud = coordenadas.longitud, precioCentimos = centimos,
             unidadPrecio = if (centimos == null) null else unidadPrecio,
             horario = horario.trim().ifBlank { null }, contacto = contacto.trim(),

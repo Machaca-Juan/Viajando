@@ -37,7 +37,9 @@ data class FormularioPropuestaLugar(
     val subtipo: SubtipoPropuesta = SubtipoPropuesta.deApi(original?.subtipo.orEmpty()),
     val descripcion: String = original?.descripcion.orEmpty(),
     val direccion: String = original?.direccion.orEmpty(),
-    val zona: String = original?.zona.orEmpty(),
+    val zona: String = original?.zona?.takeUnless { it.equals(original.distrito, ignoreCase = true) }.orEmpty(),
+    val provinciaUbigeo: String? = original?.provinciaUbigeo,
+    val distritoUbigeo: String? = original?.distritoUbigeo,
     val latitud: String = original?.latitud?.toString().orEmpty(),
     val longitud: String = original?.longitud?.toString().orEmpty(),
     val fechaInicio: String = original?.fechaInicio.orEmpty(),
@@ -169,7 +171,10 @@ internal fun FormularioPropuestaLugar.solicitud(categorias: List<CategoriaRespon
     val categoria = requireNotNull(categorias.firstOrNull { it.id == categoriaId }) { "Selecciona una categoría." }
     require(descripcionLimpia.length in 1..2000) { "Escribe una descripción de hasta 2000 caracteres." }
     require(direccionLimpia.length in 1..200) { "Escribe una dirección de hasta 200 caracteres." }
-    require(zonaLimpia.length in 1..100) { "Escribe una zona o distrito de hasta 100 caracteres." }
+    val distrito = requireNotNull(distritoUbigeo?.takeIf { provinciaUbigeo != null && it.startsWith(provinciaUbigeo) }) {
+        "Selecciona la provincia y el distrito."
+    }
+    require(zonaLimpia.length <= 100) { "La referencia admite hasta 100 caracteres." }
     val coordenadas = requireNotNull(CoordenadasNegocio.desdeTexto(latitud, longitud)) {
         "Confirma el pin o introduce coordenadas válidas en Ubicación avanzada."
     }
@@ -189,7 +194,8 @@ internal fun FormularioPropuestaLugar.solicitud(categorias: List<CategoriaRespon
     }
     return PropuestaLugarRequest(
         nombre = nombreLimpio, categoriaId = categoria.id, descripcion = descripcionLimpia,
-        direccion = direccionLimpia, zona = zonaLimpia, latitud = coordenadas.latitud,
+        direccion = direccionLimpia, zona = zonaLimpia.ifEmpty { null }, latitud = coordenadas.latitud,
+        distritoUbigeo = distrito,
         longitud = coordenadas.longitud, subtipo = subtipo.name, fechaInicio = inicio?.toString(),
         fechaFin = fin?.toString(), mostrarCredito = mostrarCredito,
         horario = horarioLimpio, contacto = contactoLimpio, fotoUrl = foto,

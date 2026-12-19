@@ -8,6 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.example.viajando.feature.ubicacion.UbigeosViewModel
 import com.example.viajando.ui.components.ViajandoBackButton
 import com.example.viajando.ui.components.ViajandoButton
 import com.example.viajando.ui.components.ViajandoButtonAcento
@@ -34,7 +36,11 @@ fun MisNegociosScreen(
                 else -> "Editar negocio"
             }
             ViajandoPageTitle(titulo)
+            val ubicaciones = hiltViewModel<UbigeosViewModel>()
+            val ubigeos by ubicaciones.estado.collectAsStateWithLifecycle()
             NegocioFormulario(
+                ubigeos = ubigeos,
+                onRecargarUbigeos = ubicaciones::cargar,
                 form = actual,
                 onPrepararVistaPrevia = viewModel::prepararVistaPrevia,
                 onVolverAEditar = viewModel::volverAEditar,
@@ -89,7 +95,7 @@ fun MisNegociosScreen(
                                 tipo = tipoTarjetaServicio(negocio.categoria),
                             ) {
                                 Text(negocio.nombre, style = MaterialTheme.typography.titleMedium)
-                                Text("${negocio.categoria ?: "Negocio"} · ${negocio.zona}")
+                                Text(listOfNotNull(negocio.categoria ?: "Negocio", negocio.distrito ?: negocio.zona, negocio.provincia).distinct().joinToString(" · "))
                                 Text(negocio.direccion)
                                 Text(negocio.descripcion)
                                 negocio.precioCentimos?.let {

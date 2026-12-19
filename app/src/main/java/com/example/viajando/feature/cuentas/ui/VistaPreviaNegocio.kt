@@ -34,6 +34,7 @@ internal fun VistaPreviaNegocio(
     categoria: String?,
     fotoLocal: String?,
     fotoGuardada: Boolean,
+    ubicacion: String,
     guardando: Boolean,
     error: String?,
     onConfirmar: () -> Unit,
@@ -66,7 +67,7 @@ internal fun VistaPreviaNegocio(
             }
             if (fotoGuardada && fotoLocal == null && negocio.fotoUrl == null) Text("Foto del teléfono guardada")
             Text(negocio.nombre, style = MaterialTheme.typography.headlineSmall)
-            Text(listOfNotNull(categoria, negocio.zona).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(listOfNotNull(categoria, ubicacion.ifBlank { negocio.zona.orEmpty() }.takeIf { it.isNotBlank() }).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(negocio.descripcion)
             Text(negocio.direccion, style = MaterialTheme.typography.bodyMedium)
         }
