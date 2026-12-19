@@ -17,6 +17,7 @@ fun CuentasScreen(
     login: LoginViewModel,
     onAdministrarUsuarios: () -> Unit,
     onCambiarModoNegocio: () -> Unit,
+    onAbrirPropuestas: (Boolean) -> Unit,
     modoNegocio: Boolean = false,
 ) {
     val registro = hiltViewModel<RegistroViewModel>()
@@ -59,6 +60,7 @@ fun CuentasScreen(
             },
             onAdministrarUsuarios = onAdministrarUsuarios,
             onCambiarModoNegocio = onCambiarModoNegocio,
+            onAbrirPropuestas = onAbrirPropuestas,
             recuperarCuenta = recuperarCuenta,
             modoNegocio = modoNegocio,
         )

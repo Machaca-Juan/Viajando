@@ -8,6 +8,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Schedule
@@ -33,17 +34,10 @@ import com.example.viajando.ui.components.ViajandoSelector
 import com.example.viajando.ui.theme.ViajandoEspacios
 import java.math.BigDecimal
 
-private val unidadesPrecio = mapOf(
-    "PERSONA" to "Por persona",
-    "NOCHE" to "Por noche",
-    "CONSUMO" to "Por consumo",
-    "ENTRADA" to "Por entrada",
-)
-
 @Composable
 fun NegocioFormulario(
     form: EstadoMisNegocios.Formulario,
-    onPrepararVistaPrevia: (String, Long?, String, String, String, String, String, String, String, String, String, String) -> Unit,
+    onPrepararVistaPrevia: (DatosFormularioNegocio) -> Unit,
     onVolverAEditar: () -> Unit,
     onConfirmarEnvio: () -> Unit,
     onCancelar: () -> Unit
@@ -51,6 +45,10 @@ fun NegocioFormulario(
     val negocio = form.negocio
     var nombre by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.nombre.orEmpty()) }
     var categoriaId by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.categoriaId) }
+    var subtipo by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.subtipo ?: "SERVICIO") }
+    var categoriaPersonalizada by rememberSaveable(negocio?.id) {
+        mutableStateOf(negocio?.categoriaPersonalizada.orEmpty())
+    }
     var descripcion by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.descripcion.orEmpty()) }
     var direccion by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.direccion.orEmpty()) }
     var zona by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.zona.orEmpty()) }
@@ -63,10 +61,20 @@ fun NegocioFormulario(
     var horario by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.horario.orEmpty()) }
     var contacto by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.contacto.orEmpty()) }
     var fotoUrl by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.fotoUrl.orEmpty()) }
+    var archivoFoto by rememberSaveable(negocio?.id) { mutableStateOf<String?>(null) }
+    var quitarFoto by rememberSaveable(negocio?.id) { mutableStateOf(false) }
+    var procesandoFoto by remember { mutableStateOf(false) }
+    var modalidad by rememberSaveable(negocio?.id) { mutableStateOf(negocio?.modalidad.orEmpty()) }
+    val esProducto = subtipo == "BIEN"
+    val foto = FotoFicha(fotoUrl, archivoFoto, quitarFoto)
+    val unidadesPrecio = unidadesDeOferta(subtipo)
+    val opcionesModalidad = modalidadesDeOferta(subtipo)
     val focusManager = LocalFocusManager.current
     val scroll = rememberScrollState()
     val editable = !form.guardando
     val esquema = MaterialTheme.colorScheme
+    val categorias = form.categorias.filter { it.admiteOferta(subtipo) }
+    val categoria = categorias.firstOrNull { it.id == categoriaId }
 
     val vistaPrevia = form.vistaPrevia
     BackHandler {
@@ -77,7 +85,10 @@ fun NegocioFormulario(
     if (vistaPrevia != null) {
         VistaPreviaNegocio(
             negocio = vistaPrevia,
-            categoria = form.categorias.firstOrNull { it.id == vistaPrevia.categoriaId }?.nombre,
+            categoria = vistaPrevia.categoriaPersonalizada
+                ?: form.categorias.firstOrNull { it.id == vistaPrevia.categoriaId }?.nombre,
+            fotoLocal = form.fotoLocal,
+            fotoGuardada = negocio?.tieneFotoAdjunta == 1 && vistaPrevia.quitarFotoAdjunta != true,
             guardando = form.guardando,
             error = form.error,
             onConfirmar = onConfirmarEnvio,
@@ -99,7 +110,7 @@ fun NegocioFormulario(
                 AvisoFormulario(mensaje = motivo, titulo = "Qué corregir")
             }
 
-            SeccionFormularioNegocio("Ficha del negocio", Icons.Outlined.Storefront) {
+            SeccionFicha("Ficha del negocio", Icons.Outlined.Storefront) {
                 ViajandoField(
                     value = nombre,
                     onValueChange = { nombre = it },
@@ -109,20 +120,57 @@ fun NegocioFormulario(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 ViajandoSelector(
-                    etiqueta = "Categoría",
-                    indicacion = if (form.categorias.isEmpty()) "Sin categorías disponibles" else "Seleccionar categoría",
-                    opciones = form.categorias,
-                    seleccion = form.categorias.firstOrNull { it.id == categoriaId },
+                    etiqueta = "¿Qué ofreces?",
+                    indicacion = "Elegir producto o servicio",
+                    opciones = tiposOferta.keys.toList(),
+                    seleccion = subtipo.takeIf { it in tiposOferta },
+                    textoOpcion = tiposOferta::getValue,
+                    onSeleccionar = { tipo ->
+                        if (subtipo != tipo) {
+                            subtipo = tipo
+                            unidadPrecio = ""
+                            modalidad = ""
+                            if (categoria?.admiteOferta(tipo) != true) {
+                                categoriaId = null
+                                categoriaPersonalizada = ""
+                            }
+                        }
+                    },
+                    icono = Icons.Outlined.Inventory2,
+                    habilitado = editable,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                ViajandoSelector(
+                    etiqueta = if (esProducto) "Categoría del producto" else "Categoría del servicio",
+                    indicacion = if (categorias.isEmpty()) "Sin categorías disponibles" else "Seleccionar categoría",
+                    opciones = categorias,
+                    seleccion = categoria,
                     textoOpcion = { it.nombre },
-                    onSeleccionar = { categoriaId = it.id },
+                    onSeleccionar = {
+                        if (categoriaId != it.id) categoriaPersonalizada = ""
+                        categoriaId = it.id
+                    },
                     icono = Icons.Outlined.Category,
                     habilitado = editable,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (categoria?.permitePersonalizada == 1) {
+                    ViajandoField(
+                        value = categoriaPersonalizada,
+                        onValueChange = { categoriaPersonalizada = it },
+                        label = if (esProducto) "¿Qué producto ofreces?" else "¿Qué servicio ofreces?",
+                        supportingText = if (esProducto) "Ej. Cerámica decorativa" else "Ej. Guarda de equipaje",
+                        acentoBorde = esquema.secondary,
+                        enabled = editable,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 ViajandoField(
                     value = descripcion,
                     onValueChange = { descripcion = it },
                     label = "Descripción",
+                    supportingText = if (esProducto) "Describe el producto, su presentación o materiales."
+                        else "Explica qué incluye el servicio.",
                     acentoBorde = esquema.secondary,
                     singleLine = false,
                     minLines = 3,
@@ -130,19 +178,21 @@ fun NegocioFormulario(
                     enabled = editable,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                ViajandoField(
-                    value = fotoUrl,
-                    onValueChange = { fotoUrl = it },
-                    label = "Enlace a la foto (opcional)",
-                    acentoBorde = esquema.secondary,
-                    supportingText = "Pega el enlace HTTPS público de una imagen.",
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    enabled = editable,
-                    modifier = Modifier.fillMaxWidth(),
+                FotoFichaField(
+                    foto = foto,
+                    tieneAdjunta = negocio?.tieneFotoAdjunta == 1,
+                    onCambiar = {
+                        fotoUrl = it.enlace
+                        archivoFoto = it.archivo
+                        quitarFoto = it.quitarAdjunta
+                    },
+                    onProcesando = { procesandoFoto = it },
+                    habilitado = editable,
+                    acento = esquema.secondary,
                 )
             }
 
-            SeccionFormularioNegocio("Ubicación", Icons.Outlined.Place, turquesa = true) {
+            SeccionFicha("Ubicación", Icons.Outlined.Place, turquesa = true) {
                 ViajandoField(
                     value = direccion,
                     onValueChange = { direccion = it },
@@ -170,11 +220,22 @@ fun NegocioFormulario(
                 )
             }
 
-            SeccionFormularioNegocio("Atención y precio", Icons.Outlined.Schedule) {
+            SeccionFicha(if (esProducto) "Venta y entrega" else "Atención y precio", Icons.Outlined.Schedule) {
+                ViajandoSelector(
+                    etiqueta = if (esProducto) "Entrega (opcional)" else "Reserva (opcional)",
+                    indicacion = "Sin especificar",
+                    opciones = listOf("") + opcionesModalidad.keys,
+                    seleccion = modalidad.takeIf { it in opcionesModalidad },
+                    textoOpcion = { opcionesModalidad[it] ?: "Sin especificar" },
+                    onSeleccionar = { modalidad = it },
+                    icono = Icons.Outlined.Schedule,
+                    habilitado = editable,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 ViajandoField(
                     value = horario,
                     onValueChange = { horario = it },
-                    label = "Horario de atención",
+                    label = if (esProducto) "Horario de venta (opcional)" else "Horario de atención",
                     acentoBorde = esquema.secondary,
                     singleLine = false,
                     maxLines = 3,
@@ -184,7 +245,7 @@ fun NegocioFormulario(
                 ViajandoField(
                     value = contacto,
                     onValueChange = { contacto = it },
-                    label = "Contacto (teléfono, web o redes)",
+                    label = if (esProducto) "Contacto para pedidos" else "Contacto para consultas o reservas",
                     acentoBorde = esquema.secondary,
                     singleLine = false,
                     maxLines = 3,
@@ -201,7 +262,7 @@ fun NegocioFormulario(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 ViajandoSelector(
-                    etiqueta = "Unidad de cobro",
+                    etiqueta = if (esProducto) "Precio por" else "Unidad de cobro",
                     indicacion = if (precio.isBlank()) "Ingresa un precio primero" else "Seleccionar unidad",
                     opciones = unidadesPrecio.keys.toList(),
                     seleccion = unidadPrecio.takeIf { precio.isNotBlank() && it in unidadesPrecio },
@@ -237,11 +298,17 @@ fun NegocioFormulario(
                         onClick = {
                             focusManager.clearFocus()
                             onPrepararVistaPrevia(
-                                nombre, categoriaId, descripcion, direccion, zona, latitud, longitud,
-                                precio, unidadPrecio, horario, contacto, fotoUrl,
+                                DatosFormularioNegocio(
+                                    nombre = nombre, categoriaId = categoriaId, descripcion = descripcion,
+                                    direccion = direccion, zona = zona, latitud = latitud, longitud = longitud,
+                                    precio = precio, unidadPrecio = unidadPrecio, horario = horario,
+                                    contacto = contacto, foto = foto, subtipo = subtipo,
+                                    categoriaPersonalizada = categoriaPersonalizada,
+                                    modalidad = modalidad.ifBlank { null },
+                                ),
                             )
                         },
-                        enabled = editable,
+                        enabled = editable && !procesandoFoto,
                         icono = Icons.Outlined.Visibility,
                         modifier = Modifier.weight(1f),
                     )
@@ -252,7 +319,7 @@ fun NegocioFormulario(
 }
 
 @Composable
-private fun SeccionFormularioNegocio(
+internal fun SeccionFicha(
     titulo: String,
     icono: ImageVector,
     turquesa: Boolean = false,
@@ -289,7 +356,7 @@ private fun SeccionFormularioNegocio(
 }
 
 @Composable
-private fun AvisoFormulario(mensaje: String, titulo: String? = null) {
+internal fun AvisoFormulario(mensaje: String, titulo: String? = null) {
     val esquema = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },

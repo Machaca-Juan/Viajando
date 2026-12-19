@@ -45,7 +45,58 @@ data class UsuarioAdminResponse(
 
 data class ActualizarRolResponse(val id: Long, val rol: String)
 
-data class CategoriaResponse(val id: Long, val nombre: String)
+data class CategoriaResponse(
+    val id: Long,
+    val nombre: String,
+    val permitePersonalizada: Int = 0,
+    val admiteBien: Int = 0,
+    val admiteServicio: Int = 0,
+)
+
+data class PropuestaLugarRequest(
+    val nombre: String,
+    val categoriaId: Long,
+    val descripcion: String,
+    val direccion: String,
+    val zona: String,
+    val latitud: Double,
+    val longitud: Double,
+    val subtipo: String,
+    val fechaInicio: String?,
+    val fechaFin: String?,
+    val mostrarCredito: Boolean,
+    val horario: String?,
+    val contacto: String?,
+    val fotoUrl: String?,
+    val precioCentimos: Long?,
+    val unidadPrecio: String?,
+    val fotoAdjunta: String? = null,
+    val quitarFotoAdjunta: Boolean? = null,
+)
+
+data class PropuestaLugarResponse(
+    val id: Long,
+    val nombre: String,
+    val categoriaId: Long,
+    val categoria: String,
+    val descripcion: String,
+    val direccion: String,
+    val zona: String,
+    val latitud: Double,
+    val longitud: Double,
+    val subtipo: String,
+    val fechaInicio: String?,
+    val fechaFin: String?,
+    val mostrarCredito: Int,
+    val horario: String?,
+    val contacto: String?,
+    val fotoUrl: String?,
+    val precioCentimos: Long?,
+    val unidadPrecio: String?,
+    val estado: String,
+    val motivoRechazo: String?,
+    val tieneFotoAdjunta: Int = 0,
+)
 
 data class NegocioRequest(
     val nombre: String,
@@ -57,9 +108,14 @@ data class NegocioRequest(
     val longitud: Double,
     val precioCentimos: Long?,
     val unidadPrecio: String?,
-    val horario: String,
+    val horario: String?,
     val contacto: String,
-    val fotoUrl: String? = null
+    val fotoUrl: String? = null,
+    val subtipo: String = "SERVICIO",
+    val categoriaPersonalizada: String? = null,
+    val modalidad: String? = null,
+    val fotoAdjunta: String? = null,
+    val quitarFotoAdjunta: Boolean? = null,
 )
 
 data class NegocioResponse(
@@ -81,6 +137,10 @@ data class NegocioResponse(
     val tipo: String,
     val responsableId: Long?,
     val motivoRechazo: String? = null,
+    val subtipo: String? = null,
+    val categoriaPersonalizada: String? = null,
+    val modalidad: String? = null,
+    val tieneFotoAdjunta: Int = 0,
 )
 
 data class SolicitudResponsableRequest(val motivo: String)

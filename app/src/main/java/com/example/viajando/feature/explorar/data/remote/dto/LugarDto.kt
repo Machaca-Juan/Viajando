@@ -1,5 +1,7 @@
 package com.example.viajando.feature.explorar.data.remote.dto
 
+import com.example.viajando.BuildConfig
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import com.example.viajando.feature.explorar.model.Lugar
 import com.example.viajando.feature.explorar.model.TipoLugar
 
@@ -22,6 +24,9 @@ data class LugarDto(
     val horario: String?,
     val contacto: String?,
     val fotoUrl: String?,
+    val fotoRuta: String? = null,
+    val modalidad: String? = null,
+    val subtipo: String? = null,
     val responsableId: Long?,
     val estado: String?,
     val categoria: String?,
@@ -50,7 +55,9 @@ fun LugarDto.aLugar(): Lugar? {
         unidadPrecio = unidadPrecio,
         horario = horario,
         contacto = contacto,
-        fotoUrl = fotoUrl,
+        fotoUrl = fotoRuta?.let { BuildConfig.API_BASE_URL.toHttpUrl().resolve(it)?.toString() } ?: fotoUrl,
+        subtipo = subtipo,
+        modalidad = modalidad,
         promedio = promedio,
         totalResenas = totalResenas ?: 0,
     )

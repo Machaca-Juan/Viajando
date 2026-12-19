@@ -10,6 +10,7 @@ import com.example.viajando.feature.cuentas.data.remote.dto.CategoriaResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.NegocioRequest
 import com.example.viajando.feature.cuentas.data.remote.dto.NegocioResponse
 import com.example.viajando.feature.cuentas.model.CoordenadasNegocio
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -32,6 +33,8 @@ sealed interface EstadoMisNegocios {
         val guardando: Boolean = false,
         val error: String? = null,
         val vistaPrevia: NegocioRequest? = null,
+        val fotoLocal: String? = null,
+        val negociosAnteriores: List<NegocioResponse> = emptyList(),
     ) : EstadoMisNegocios
 }
 
@@ -40,13 +43,16 @@ class MisNegociosViewModel @Inject constructor(private val repositorio: UsuarioR
     private val _estado = MutableStateFlow<EstadoMisNegocios>(EstadoMisNegocios.Cargando)
     val estado = _estado.asStateFlow()
 
+    private var cargaLista: Job? = null
+
     init { cargarLista() }
 
     fun cargarLista() {
+        if (cargaLista?.isActive == true) return
         _estado.value = EstadoMisNegocios.Cargando
-        viewModelScope.launch {
+        cargaLista = viewModelScope.launch {
             try {
-                val categorias = repositorio.listarCategorias()
+                val categorias = repositorio.listarCategorias("OFERTAS")
                 val negocios = repositorio.listarMisNegocios()
                 _estado.value = EstadoMisNegocios.Lista(negocios, categorias)
             } catch (e: IOException) {
@@ -61,41 +67,30 @@ class MisNegociosViewModel @Inject constructor(private val repositorio: UsuarioR
 
     fun nuevo() {
         val lista = _estado.value as? EstadoMisNegocios.Lista ?: return
-        _estado.value = EstadoMisNegocios.Formulario(null, lista.categorias)
+        _estado.value = EstadoMisNegocios.Formulario(null, lista.categorias, negociosAnteriores = lista.negocios)
     }
 
     fun editar(id: Long) {
         val lista = _estado.value as? EstadoMisNegocios.Lista ?: return
         val negocio = lista.negocios.firstOrNull { it.id == id } ?: return
-        _estado.value = EstadoMisNegocios.Formulario(negocio, lista.categorias)
+        _estado.value = EstadoMisNegocios.Formulario(negocio, lista.categorias, negociosAnteriores = lista.negocios)
     }
 
     fun cancelar() {
         val form = _estado.value as? EstadoMisNegocios.Formulario ?: return
-        if (!form.guardando) cargarLista()
+        if (!form.guardando) _estado.value = EstadoMisNegocios.Lista(form.negociosAnteriores, form.categorias)
     }
 
-    fun prepararVistaPrevia(
-        nombre: String,
-        categoriaId: Long?,
-        descripcion: String,
-        direccion: String,
-        zona: String,
-        latitud: String,
-        longitud: String,
-        precio: String,
-        unidadPrecio: String,
-        horario: String,
-        contacto: String,
-        fotoUrl: String
-    ) {
-        val form = _estado.value as? EstadoMisNegocios.Formulario ?: return
-        if (form.guardando) return
+    fun prepararVistaPrevia(borrador: DatosFormularioNegocio) = with(borrador) {
+        val form = _estado.value as? EstadoMisNegocios.Formulario ?: return@with
+        if (form.guardando) return@with
 
         val coordenadas = CoordenadasNegocio.desdeTexto(latitud, longitud)
         val precioLimpio = precio.trim().replace(',', '.')
-        val foto = fotoUrl.trim()
-        val enlace = foto.toHttpUrlOrNull()
+        val enlaceFoto = foto.enlace.trim()
+        val enlace = enlaceFoto.toHttpUrlOrNull()
+        val categoria = form.categorias.firstOrNull { it.id == categoriaId && it.admiteOferta(subtipo) }
+        val categoriaEscrita = categoriaPersonalizada.trim()
         val centimos = if (precioLimpio.isEmpty()) null else runCatching {
             BigDecimal(precioLimpio).setScale(2, RoundingMode.UNNECESSARY)
                 .movePointRight(2).longValueExact()
@@ -103,7 +98,10 @@ class MisNegociosViewModel @Inject constructor(private val repositorio: UsuarioR
         val error = when {
             nombre.isBlank() -> "Escribe el nombre del negocio."
             nombre.trim().length > 140 -> "El nombre no puede superar 140 caracteres."
-            categoriaId == null || form.categorias.none { it.id == categoriaId } -> "Selecciona una categoría."
+            subtipo !in listOf("BIEN", "SERVICIO") -> "Elige si ofreces un producto o un servicio."
+            categoria == null -> "Selecciona una categoría de bienes y servicios."
+            categoria.permitePersonalizada == 1 && categoriaEscrita.length !in 1..80 ->
+                "Describe lo que ofreces en hasta 80 caracteres."
             descripcion.isBlank() -> "Escribe una descripción."
             descripcion.trim().length > 2000 -> "La descripción no puede superar 2000 caracteres."
             direccion.isBlank() -> "Escribe la dirección."
@@ -114,20 +112,21 @@ class MisNegociosViewModel @Inject constructor(private val repositorio: UsuarioR
             precioLimpio.isNotEmpty() && centimos == null -> "El precio debe tener máximo dos decimales."
             centimos != null && centimos < 0 -> "El precio no puede ser negativo."
             centimos != null && centimos > Int.MAX_VALUE -> "El precio ingresado es demasiado alto."
-            centimos != null && unidadPrecio !in listOf("PERSONA", "NOCHE", "CONSUMO", "ENTRADA") ->
+            centimos != null && unidadPrecio !in unidadesDeOferta(subtipo) &&
+                !(form.negocio?.subtipo == subtipo && form.negocio.unidadPrecio == unidadPrecio) ->
                 "Selecciona la unidad del precio."
-            horario.isBlank() -> "Escribe el horario de atención."
+            subtipo == "SERVICIO" && horario.isBlank() -> "Escribe el horario de atención."
             horario.trim().length > 200 -> "El horario no puede superar 200 caracteres."
             contacto.isBlank() -> "Escribe un dato de contacto."
             contacto.trim().length > 150 -> "El contacto no puede superar 150 caracteres."
-            foto.isNotEmpty() && (foto.length > 800 || enlace == null || !enlace.isHttps ||
+            enlaceFoto.isNotEmpty() && (enlaceFoto.length > 800 || enlace == null || !enlace.isHttps ||
                 enlace.username.isNotEmpty() || enlace.password.isNotEmpty()) ->
                 "Ingresa un enlace HTTPS público para la foto (máximo 800 caracteres)."
             else -> null
         }
         if (error != null) {
             _estado.value = form.copy(error = error)
-            return
+            return@with
         }
 
         val solicitud = NegocioRequest(
@@ -135,10 +134,14 @@ class MisNegociosViewModel @Inject constructor(private val repositorio: UsuarioR
             descripcion = descripcion.trim(), direccion = direccion.trim(), zona = zona.trim(),
             latitud = coordenadas!!.latitud, longitud = coordenadas.longitud, precioCentimos = centimos,
             unidadPrecio = if (centimos == null) null else unidadPrecio,
-            horario = horario.trim(), contacto = contacto.trim(),
-            fotoUrl = foto.ifBlank { null }
+            horario = horario.trim().ifBlank { null }, contacto = contacto.trim(),
+            fotoUrl = enlaceFoto.ifBlank { null },
+            quitarFotoAdjunta = true.takeIf { foto.quitarAdjunta },
+            modalidad = modalidad,
+            subtipo = subtipo,
+            categoriaPersonalizada = categoriaEscrita.takeIf { categoria?.permitePersonalizada == 1 },
         )
-        _estado.value = form.copy(vistaPrevia = solicitud, error = null)
+        _estado.value = form.copy(vistaPrevia = solicitud, fotoLocal = foto.archivo, error = null)
     }
 
     fun volverAEditar() {
@@ -154,8 +157,12 @@ class MisNegociosViewModel @Inject constructor(private val repositorio: UsuarioR
         _estado.value = form.copy(guardando = true, error = null)
         viewModelScope.launch {
             try {
-                repositorio.guardarNegocio(form.negocio?.id, solicitud)
-                cargarLista()
+                val guardado = repositorio.guardarNegocio(
+                    form.negocio?.id, solicitud.copy(fotoAdjunta = codificarFotoFicha(form.fotoLocal)),
+                )
+                val negocios = (form.negociosAnteriores.filterNot { it.id == guardado.id } + guardado)
+                    .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.nombre })
+                _estado.value = EstadoMisNegocios.Lista(negocios, form.categorias)
             } catch (e: IOException) {
                 val actual = _estado.value as? EstadoMisNegocios.Formulario ?: return@launch
                 _estado.value = actual.copy(guardando = false, error = e.message ?: "No se pudo guardar el negocio.")

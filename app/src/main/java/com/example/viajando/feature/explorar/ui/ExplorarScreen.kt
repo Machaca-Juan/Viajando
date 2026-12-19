@@ -1,6 +1,7 @@
 package com.example.viajando.feature.explorar.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -13,17 +14,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -31,9 +40,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,6 +69,7 @@ import com.example.viajando.ui.theme.ViajandoEspacios
 fun ExplorarScreen(
     onPlanificarViaje: () -> Unit,
     onAbrirLugar: (Long) -> Unit,
+    onAbrirGrupos: () -> Unit,
     viewModel: ExplorarViewModel = hiltViewModel(),
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
@@ -69,6 +82,29 @@ fun ExplorarScreen(
             verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.contenido),
         ) {
             item { PortadaPuno() }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().selectableGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno),
+                    ) {
+                        AccesoCatalogo(
+                            titulo = "Lugares turísticos", ejemplo = "Paisajes, historia y fiestas",
+                            icono = Icons.Outlined.Place, seleccionado = estado.tipo == TipoLugar.ATRACTIVO,
+                            onClick = { viewModel.onTipo(TipoLugar.ATRACTIVO) }, modifier = Modifier.weight(1f),
+                        )
+                        AccesoCatalogo(
+                            titulo = "Bienes y servicios", ejemplo = "Hospedaje, comida y compras",
+                            icono = Icons.Outlined.Storefront, seleccionado = estado.tipo == TipoLugar.NEGOCIO,
+                            onClick = { viewModel.onTipo(TipoLugar.NEGOCIO) }, modifier = Modifier.weight(1f),
+                            turquesa = true,
+                        )
+                    }
+                    if (estado.tipo != null) {
+                        TextButton(onClick = { viewModel.onTipo(null) }) { Text("Ver todo") }
+                    }
+                }
+            }
 
             item {
                 ViajandoField(
@@ -79,19 +115,7 @@ fun ExplorarScreen(
                 )
             }
 
-            item {
-                FilaDeFiltros {
-                    FiltroChip("Todos", estado.tipo == null) { viewModel.onTipo(null) }
-                    FiltroChip("Atractivos", estado.tipo == TipoLugar.ATRACTIVO) {
-                        viewModel.onTipo(TipoLugar.ATRACTIVO)
-                    }
-                    FiltroChip("Negocios", estado.tipo == TipoLugar.NEGOCIO) {
-                        viewModel.onTipo(TipoLugar.NEGOCIO)
-                    }
-                }
-            }
-
-            if (estado.categorias.isNotEmpty()) {
+            if (estado.tipo != null && estado.categorias.isNotEmpty()) {
                 item {
                     FilaDeFiltros {
                         FiltroChip("Todas", estado.categoria == null) { viewModel.onCategoria(null) }
@@ -139,6 +163,42 @@ fun ExplorarScreen(
             }
 
             item { TarjetaProximoViaje(onPlanificarViaje) }
+            item { TextButton(onClick = onAbrirGrupos) { Text("Lugares y ofertas") } }
+        }
+    }
+}
+
+@Composable
+private fun AccesoCatalogo(
+    titulo: String,
+    ejemplo: String,
+    icono: ImageVector,
+    seleccionado: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    turquesa: Boolean = false,
+) {
+    val esquema = MaterialTheme.colorScheme
+    val acento = if (turquesa) esquema.tertiary else esquema.secondary
+    val fondo = if (turquesa) esquema.tertiaryContainer else esquema.secondaryContainer
+    val texto = if (turquesa) esquema.onTertiaryContainer else esquema.onSecondaryContainer
+    val forma = MaterialTheme.shapes.medium
+    Surface(
+        modifier = modifier.clip(forma).selectable(
+            selected = seleccionado, role = Role.RadioButton, onClick = onClick,
+        ),
+        shape = forma,
+        color = lerp(esquema.surface, fondo, if (seleccionado) 1f else 0.50f),
+        contentColor = texto,
+        border = BorderStroke(if (seleccionado) 2.dp else 1.dp, acento),
+    ) {
+        Column(
+            modifier = Modifier.heightIn(min = 115.dp).padding(ViajandoEspacios.contenido),
+            verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.minimo),
+        ) {
+            Icon(icono, contentDescription = null, modifier = Modifier.size(24.dp))
+            Text(titulo, style = MaterialTheme.typography.titleMedium)
+            Text(ejemplo, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

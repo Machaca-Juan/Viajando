@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AddLocationAlt
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.automirrored.outlined.Logout
@@ -53,6 +54,7 @@ fun PerfilScreen(
     onCerrarSesion: () -> Unit,
     onAdministrarUsuarios: () -> Unit,
     onCambiarModoNegocio: () -> Unit,
+    onAbrirPropuestas: (Boolean) -> Unit,
     solicitudResponsable: SolicitudResponsableViewModel,
     modoNegocio: Boolean = false,
 ) {
@@ -139,6 +141,16 @@ fun PerfilScreen(
                     }
                 }
                 sesion.aviso?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+
+            ViajandoCard(modifier = Modifier.fillMaxWidth()) {
+                ViajandoButton(
+                    texto = "Proponer lugar",
+                    onClick = { onAbrirPropuestas(true) },
+                    icono = Icons.Outlined.AddLocationAlt,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TextButton(onClick = { onAbrirPropuestas(false) }) { Text("Mis propuestas") }
             }
 
             when (usuario.rol) {

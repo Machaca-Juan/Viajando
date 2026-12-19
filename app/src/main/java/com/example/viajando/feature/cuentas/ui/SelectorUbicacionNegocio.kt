@@ -93,6 +93,7 @@ private enum class EstadoMapa { CARGANDO, LISTO, ERROR }
 internal fun SelectorUbicacionNegocio(
     puntoInicial: CoordenadasNegocio?,
     usarUbicacionAlAbrir: Boolean,
+    entidad: String,
     onCerrar: () -> Unit,
     onConfirmar: (CoordenadasNegocio) -> Unit,
 ) {
@@ -101,7 +102,7 @@ internal fun SelectorUbicacionNegocio(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(modifier = Modifier.fillMaxSize()) {
-            ContenidoSelectorUbicacion(puntoInicial, usarUbicacionAlAbrir, onCerrar, onConfirmar)
+            ContenidoSelectorUbicacion(puntoInicial, usarUbicacionAlAbrir, entidad, onCerrar, onConfirmar)
         }
     }
 }
@@ -110,6 +111,7 @@ internal fun SelectorUbicacionNegocio(
 private fun ContenidoSelectorUbicacion(
     puntoInicial: CoordenadasNegocio?,
     usarUbicacionAlAbrir: Boolean,
+    entidad: String,
     onCerrar: () -> Unit,
     onConfirmar: (CoordenadasNegocio) -> Unit,
 ) {
@@ -150,11 +152,11 @@ private fun ContenidoSelectorUbicacion(
                     if (!context.tienePermiso(Manifest.permission.ACCESS_FINE_LOCATION) ||
                         ubicacion.precision() > PRECISION_PIN_METROS
                     ) {
-                        avisoUbicacion = "Ubicación aproximada. Ajusta el pin a la entrada del negocio."
+                        avisoUbicacion = "Ubicación aproximada. Ajusta el pin al punto exacto."
                     }
                 }
             } catch (_: SecurityException) {
-                avisoUbicacion = "Activa el permiso de ubicación o ubica el negocio en el mapa."
+                avisoUbicacion = "Activa el permiso de ubicación o selecciona el punto en el mapa."
             } catch (_: IllegalArgumentException) {
                 avisoUbicacion = "La ubicación del dispositivo no está disponible. Puedes mover el pin."
             } finally {
@@ -223,9 +225,9 @@ private fun ContenidoSelectorUbicacion(
         modifier = Modifier.fillMaxSize().padding(ViajandoEspacios.pantalla),
         verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno),
     ) {
-        Text("Ubicación del negocio", style = MaterialTheme.typography.headlineSmall)
+        Text("Ubicación del $entidad", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Toca un punto o mueve el mapa hasta alinear el pin con la entrada.",
+            "Toca un punto o mueve el mapa hasta alinear el pin con la ubicación exacta.",
             style = MaterialTheme.typography.bodyMedium,
         )
         Box(
@@ -235,7 +237,7 @@ private fun ContenidoSelectorUbicacion(
         ) {
             AndroidView(
                 factory = { vistaMapa },
-                modifier = Modifier.fillMaxSize().semantics { contentDescription = "Mapa del negocio" },
+                modifier = Modifier.fillMaxSize().semantics { contentDescription = "Mapa del $entidad" },
             )
             when (estadoMapa) {
                 EstadoMapa.CARGANDO -> CircularProgressIndicator()
@@ -260,7 +262,7 @@ private fun ContenidoSelectorUbicacion(
                         }
                     }
                 }
-                EstadoMapa.LISTO -> PinCentrado()
+                EstadoMapa.LISTO -> PinCentrado(entidad)
             }
         }
         if (estadoMapa == EstadoMapa.LISTO) {
@@ -300,12 +302,12 @@ private val creditosMapa = buildAnnotatedString {
 }
 
 @Composable
-private fun PinCentrado() {
+private fun PinCentrado(entidad: String) {
     val colorPin = MaterialTheme.colorScheme.secondary
     val colorCentro = MaterialTheme.colorScheme.onSecondaryContainer
     Canvas(
         Modifier.size(32.dp).offset(y = (-16).dp)
-            .semantics { contentDescription = "Pin del negocio" }
+            .semantics { contentDescription = "Pin del $entidad" }
     ) {
         val figura = Path().apply {
             moveTo(center.x, size.height)

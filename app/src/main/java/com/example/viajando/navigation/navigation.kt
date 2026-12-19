@@ -19,6 +19,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -29,6 +31,7 @@ import androidx.navigation.navArgument
 import com.example.viajando.feature.cuentas.ui.CuentasScreen
 import com.example.viajando.feature.explorar.ui.DetalleLugarScreen
 import com.example.viajando.feature.explorar.ui.ExplorarScreen
+import com.example.viajando.feature.explorar.ui.ExplorarGruposScreen
 import com.example.viajando.feature.viaje.ui.ViajeScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -45,6 +48,8 @@ import com.example.viajando.feature.cuentas.ui.EstadoAdministracionUsuarios
 import com.example.viajando.feature.cuentas.ui.EstadoMisNegocios
 import com.example.viajando.feature.cuentas.ui.MisNegociosScreen
 import com.example.viajando.feature.cuentas.ui.MisNegociosViewModel
+import com.example.viajando.feature.cuentas.ui.PropuestasLugarScreen
+import com.example.viajando.feature.cuentas.ui.PropuestasLugarViewModel
 import com.example.viajando.ui.components.ViajandoBackButton
 import com.example.viajando.ui.components.ViajandoPageTitle
 import com.example.viajando.ui.theme.ViajandoEspacios
@@ -55,8 +60,11 @@ private const val ADMIN_USUARIOS = "cuentas/usuarios"
 
 private const val MIS_NEGOCIOS = "cuentas/mis-negocios"
 private const val CUENTA_NEGOCIO = "negocio/cuenta"
+private const val PROPUESTAS_CUENTA = "cuentas/propuestas?nueva={nueva}"
+private const val PROPUESTAS_NEGOCIO = "negocio/propuestas?nueva={nueva}"
 
 private const val DETALLE_LUGAR = "explorar/lugar/{lugarId}"
+private const val EXPLORAR_GRUPOS = "explorar/grupos"
 
 private val pestanasViajero = listOf(
     "explorar" to "Explorar",
@@ -70,14 +78,23 @@ private val pestanasNegocio = listOf(
 )
 
 private fun pestanaDeRuta(ruta: String): String = when (ruta) {
-    LOGIN_DESDE_VIAJE, ADMIN_USUARIOS -> "cuentas"
-    DETALLE_LUGAR -> "explorar"
+    LOGIN_DESDE_VIAJE -> "viaje"
+    ADMIN_USUARIOS, PROPUESTAS_CUENTA -> "cuentas"
+    PROPUESTAS_NEGOCIO -> CUENTA_NEGOCIO
+    DETALLE_LUGAR, EXPLORAR_GRUPOS -> "explorar"
     else -> ruta
 }
 
 @Composable
 fun AppNavHost() {
     val navController = rememberNavController()
+    val foco = LocalFocusManager.current
+    val teclado = LocalSoftwareKeyboardController.current
+
+    fun cerrarEdicion() {
+        foco.clearFocus(force = true)
+        teclado?.hide()
+    }
 
     val login = hiltViewModel<LoginViewModel>()
 
@@ -132,7 +149,20 @@ fun AppNavHost() {
         }
     }
 
+    fun abrirPropuestas(nueva: Boolean) {
+        if (login.estado.value !is EstadoLogin.Autenticado) return
+        val ruta = when (navController.currentDestination?.route) {
+            "cuentas" -> PROPUESTAS_CUENTA
+            CUENTA_NEGOCIO -> PROPUESTAS_NEGOCIO
+            else -> return
+        }
+        navController.navigate(ruta.replace("{nueva}", nueva.toString())) {
+            launchSingleTop = true
+        }
+    }
+
     fun volverAlModoViajero() {
+        cerrarEdicion()
         if (!navController.popBackStack("cuentas", inclusive = false)) {
             navController.navigate("cuentas") {
                 popUpTo("explorar") { inclusive = false }
@@ -143,7 +173,7 @@ fun AppNavHost() {
 
     val destinoActual by navController.currentBackStackEntryAsState()
     val rutaActual = destinoActual?.destination?.route ?: "explorar"
-    val enModoNegocio = rutaActual == MIS_NEGOCIOS || rutaActual == CUENTA_NEGOCIO
+    val enModoNegocio = rutaActual == MIS_NEGOCIOS || pestanaDeRuta(rutaActual) == CUENTA_NEGOCIO
     val usuarioActual = (estadoLogin as? EstadoLogin.Autenticado)?.usuario
     val esResponsable = usuarioActual?.rol == Rol.RESPONSABLE_NEGOCIO
     val cambiandoSesion = estadoLogin == EstadoLogin.Restaurando ||
@@ -162,17 +192,23 @@ fun AppNavHost() {
         val origen = navController.currentDestination?.route ?: return
         val pestanaOrigen = pestanaDeRuta(origen)
         when {
-            ruta == "explorar" && origen == DETALLE_LUGAR ->
-                navController.popBackStack("explorar", inclusive = false)
-            ruta == "cuentas" && origen == ADMIN_USUARIOS ->
-                navController.popBackStack("cuentas", inclusive = false)
+            ruta == pestanaOrigen && origen != ruta -> {
+                cerrarEdicion()
+                navController.popBackStack(ruta, inclusive = false)
+            }
             ruta == pestanaOrigen -> Unit
-            origen == MIS_NEGOCIOS && ruta == CUENTA_NEGOCIO -> abrirCuentaNegocio()
-            origen == CUENTA_NEGOCIO && ruta == MIS_NEGOCIOS ->
+            origen == MIS_NEGOCIOS && ruta == CUENTA_NEGOCIO -> {
+                cerrarEdicion()
+                abrirCuentaNegocio()
+            }
+            pestanaOrigen == CUENTA_NEGOCIO && ruta == MIS_NEGOCIOS -> {
+                cerrarEdicion()
                 navController.popBackStack(MIS_NEGOCIOS, inclusive = false)
+            }
             else -> {
+                cerrarEdicion()
                 if (origen != pestanaOrigen) {
-                    navController.popBackStack()
+                    navController.popBackStack(pestanaOrigen, inclusive = false)
                 }
                 if (navController.currentDestination?.route != ruta) {
                     navController.navigate(ruta) {
@@ -240,7 +276,16 @@ fun AppNavHost() {
                 ExplorarScreen(
                     onPlanificarViaje = { irAPestana("viaje") },
                     onAbrirLugar = { lugarId -> abrirDetalleLugar(lugarId) },
+                    onAbrirGrupos = {
+                        if (navController.currentDestination?.route == "explorar") {
+                            navController.navigate(EXPLORAR_GRUPOS) { launchSingleTop = true }
+                        }
+                    },
                 )
+            }
+
+            composable(EXPLORAR_GRUPOS) {
+                ExplorarGruposScreen(onVolver = { navController.popBackStack() })
             }
 
             composable(
@@ -293,6 +338,7 @@ fun AppNavHost() {
                         login = login,
                         onAdministrarUsuarios = { abrirAdministracion() },
                         onCambiarModoNegocio = { abrirMisNegocios() },
+                        onAbrirPropuestas = { abrirPropuestas(it) },
                     )
                 }
             }
@@ -302,7 +348,33 @@ fun AppNavHost() {
                     login = login,
                     onAdministrarUsuarios = { abrirAdministracion() },
                     onCambiarModoNegocio = { abrirMisNegocios() },
+                    onAbrirPropuestas = { abrirPropuestas(it) },
                 )
+            }
+
+            listOf(PROPUESTAS_CUENTA, PROPUESTAS_NEGOCIO).forEach { ruta ->
+                composable(
+                    route = ruta,
+                    arguments = listOf(navArgument("nueva") {
+                        type = NavType.BoolType
+                        defaultValue = false
+                    }),
+                ) {
+                    val usuario = (estadoLogin as? EstadoLogin.Autenticado)?.usuario
+                    if (usuario != null) {
+                        val viewModel = hiltViewModel<PropuestasLugarViewModel>(key = "propuestas-${usuario.id}")
+                        PropuestasLugarScreen(viewModel, onVolver = { navController.popBackStack() })
+                    } else if (cambiandoSesion) {
+                        Column {
+                            ViajandoPageTitle("Mis propuestas")
+                            Text("Recuperando sesión…", modifier = Modifier.padding(ViajandoEspacios.pantalla))
+                        }
+                    } else {
+                        LaunchedEffect(Unit) {
+                            if (navController.currentDestination?.route == ruta) navController.popBackStack()
+                        }
+                    }
+                }
             }
 
             composable(ADMIN_USUARIOS) {
@@ -343,6 +415,7 @@ fun AppNavHost() {
                         login = login,
                         onAdministrarUsuarios = { abrirAdministracion() },
                         onCambiarModoNegocio = { volverAlModoViajero() },
+                        onAbrirPropuestas = { abrirPropuestas(it) },
                         modoNegocio = true,
                     )
                 }
