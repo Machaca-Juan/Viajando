@@ -75,6 +75,9 @@ import com.example.viajando.ui.components.ViajandoStatusChip
 import com.example.viajando.ui.components.tipoTarjetaServicio
 import com.example.viajando.ui.theme.ViajandoColor
 import com.example.viajando.ui.theme.ViajandoEspacios
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.height
 
 @Composable
 fun ExplorarScreen(
@@ -276,8 +279,9 @@ private fun FiltroChip(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TarjetaLugar(lugar: Lugar, onClick: () -> Unit) {
+internal fun TarjetaLugar(lugar: Lugar, onClick: () -> Unit) {
     ViajandoCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -288,6 +292,7 @@ private fun TarjetaLugar(lugar: Lugar, onClick: () -> Unit) {
             if (lugar.tipo == TipoLugar.NEGOCIO) ViajandoCardTipo.DESTACADA else ViajandoCardTipo.CULTURA,
         ),
     ) {
+        FotoLugar(lugar, Modifier.fillMaxWidth().height(140.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno),
@@ -297,7 +302,7 @@ private fun TarjetaLugar(lugar: Lugar, onClick: () -> Unit) {
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
-            ViajandoStatusChip(if (lugar.tipo == TipoLugar.NEGOCIO) "Negocio" else "Atractivo")
+            ViajandoStatusChip(lugar.etiquetaTipo())
             Icon(
                 Icons.AutoMirrored.Outlined.ArrowForward,
                 contentDescription = null,
@@ -318,6 +323,13 @@ private fun TarjetaLugar(lugar: Lugar, onClick: () -> Unit) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        val datos = lugar.datosClave()
+        if (datos.isNotEmpty()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno),
+                verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno),
+            ) { datos.forEach { ViajandoStatusChip(it) } }
         }
         Text(lugar.textoPrecio(), style = MaterialTheme.typography.labelLarge)
         lugar.promedio?.let { promedio ->

@@ -1,3 +1,4 @@
+
 package com.example.viajando.feature.explorar.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -19,14 +20,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import com.example.viajando.feature.cuentas.ui.ControlFavorito
 import com.example.viajando.feature.cuentas.ui.FavoritosViewModel
 import com.example.viajando.feature.cuentas.ui.modalidadesDeOferta
@@ -56,6 +54,7 @@ fun DetalleLugarScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         ViajandoPageTitle("Detalle del lugar")
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -69,10 +68,18 @@ fun DetalleLugarScreen(
                 estado.cargando -> Box(
                     Modifier.fillMaxWidth().padding(ViajandoEspacios.seccion),
                     Alignment.Center,
-                ) { CircularProgressIndicator() }
+                ) {
+                    CircularProgressIndicator()
+                }
 
-                estado.error != null -> ViajandoCard(modifier = Modifier.fillMaxWidth()) {
-                    Text(estado.error.orEmpty(), color = MaterialTheme.colorScheme.error)
+                estado.error != null -> ViajandoCard(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        estado.error.orEmpty(),
+                        color = MaterialTheme.colorScheme.error
+                    )
+
                     ViajandoButton(
                         texto = "Reintentar",
                         onClick = viewModel::cargar,
@@ -84,9 +91,12 @@ fun DetalleLugarScreen(
 
                 lugar != null -> {
                     if (usuarioId != null) {
-                        val favoritos = hiltViewModel<FavoritosViewModel>(key = "detalle-favoritos-$usuarioId")
+                        val favoritos = hiltViewModel<FavoritosViewModel>(
+                            key = "detalle-favoritos-$usuarioId"
+                        )
                         ControlFavorito(lugar, favoritos, onSesionVencida)
                     }
+
                     ContenidoLugar(lugar)
                 }
             }
@@ -100,51 +110,92 @@ private fun ContenidoLugar(lugar: Lugar) {
         modifier = Modifier.fillMaxWidth(),
         tipo = tipoTarjetaServicio(
             lugar.categoria,
-            if (lugar.tipo == TipoLugar.NEGOCIO) ViajandoCardTipo.DESTACADA else ViajandoCardTipo.CULTURA,
+            if (lugar.tipo == TipoLugar.NEGOCIO) {
+                ViajandoCardTipo.DESTACADA
+            } else {
+                ViajandoCardTipo.CULTURA
+            },
         ),
     ) {
-        lugar.fotoUrl?.let { foto ->
-            AsyncImage(
-                model = foto, contentDescription = "Foto de ${lugar.nombre}", contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().height(176.dp).clip(MaterialTheme.shapes.small),
-            )
-        }
+        FotoLugar(lugar, Modifier.fillMaxWidth().height(176.dp))
+
         Text(
             lugar.nombre,
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() },
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno)) {
-            ViajandoStatusChip(if (lugar.tipo == TipoLugar.NEGOCIO) "Negocio" else "Atractivo")
-            if (lugar.categoria.isNotBlank()) ViajandoStatusChip(lugar.categoria)
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno)
+        ) {
+            ViajandoStatusChip(lugar.etiquetaTipo())
+
+            if (lugar.categoria.isNotBlank()) {
+                ViajandoStatusChip(lugar.categoria)
+            }
         }
+
         if (lugar.descripcion.isNotBlank()) {
-            Text(lugar.descripcion, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                lugar.descripcion,
+                style = MaterialTheme.typography.bodyLarge
+            )
         }
     }
 
+    GuiaLugar(lugar)
+
     ViajandoCard(modifier = Modifier.fillMaxWidth()) {
-        Text("Información", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Información",
+            style = MaterialTheme.typography.titleMedium
+        )
+
+        if (lugar.esFestividad) {
+            DatoFila("Fechas", lugar.textoFechas())
+        }
+
         DatoFila("Precio", lugar.textoPrecio())
         DatoFila("Provincia", lugar.provincia)
         DatoFila("Distrito", lugar.distrito)
-        if (!lugar.zona.equals(lugar.distrito, ignoreCase = true)) DatoFila("Sector o referencia", lugar.zona)
+
+        if (!lugar.zona.equals(lugar.distrito, ignoreCase = true)) {
+            DatoFila("Sector o referencia", lugar.zona)
+        }
+
         DatoFila("Dirección", lugar.direccion)
+
         if (lugar.tipo == TipoLugar.NEGOCIO) {
             DatoFila("Horario", lugar.horario)
             DatoFila("Contacto", lugar.contacto)
+
             val tipoOferta = lugar.subtipo ?: "SERVICIO"
-            DatoFila(if (tipoOferta == "BIEN") "Entrega" else "Reserva", modalidadesDeOferta(tipoOferta)[lugar.modalidad])
+
+            DatoFila(
+                if (tipoOferta == "BIEN") "Entrega" else "Reserva",
+                modalidadesDeOferta(tipoOferta)[lugar.modalidad]
+            )
         }
+
         DatoFila(
             "Coordenadas",
-            String.format(Locale.US, "%.4f, %.4f", lugar.latitud, lugar.longitud),
+            String.format(
+                Locale.US,
+                "%.4f, %.4f",
+                lugar.latitud,
+                lugar.longitud
+            ),
         )
     }
 
     ViajandoCard(modifier = Modifier.fillMaxWidth()) {
-        Text("Reseñas", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Reseñas",
+            style = MaterialTheme.typography.titleMedium
+        )
+
         val promedio = lugar.promedio
+
         Text(
             if (lugar.totalResenas == 0 || promedio == null) {
                 "Aún no hay reseñas."
@@ -156,16 +207,83 @@ private fun ContenidoLugar(lugar: Lugar) {
     }
 }
 
-/** Una etiqueta con su valor; no se dibuja si el dato viene vacío. */
+/**
+ * Una etiqueta con su valor; no se dibuja si el dato viene vacío.
+ */
 @Composable
 private fun DatoFila(etiqueta: String, valor: String?) {
     if (valor.isNullOrBlank()) return
+
     Column {
         Text(
             etiqueta,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(valor, style = MaterialTheme.typography.bodyLarge)
+
+        Text(
+            valor,
+            style = MaterialTheme.typography.bodyLarge
+        )
+    }
+}
+
+@Composable
+private fun GuiaLugar(lugar: Lugar) {
+    val guia = lugar.guia ?: return
+
+    ViajandoCard(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            "Guía para tu visita",
+            style = MaterialTheme.typography.titleMedium
+        )
+
+        DatoFila("Altitud", lugar.textoAltitud())
+        DatoFila("Clima", lugar.textoTemperatura())
+        DatoFila("Mejor época", guia.mejorEpoca)
+        DatoFila("Duración de la visita", lugar.textoDuracion())
+        DatoFila("Cómo llegar", guia.comoLlegar)
+        DatoFila("Accesibilidad", guia.accesibilidad)
+        DatoFila("Reservas o permisos", guia.reservasOPermisos)
+
+        if (guia.actividades.isNotEmpty()) {
+            Text(
+                "Actividades",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            guia.actividades.forEach { actividad ->
+                Text(
+                    "• ${actividad.titulo}${actividad.duracionMinutos?.let { " ($it min)" }.orEmpty()}",
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+
+                actividad.descripcion?.takeIf { it.isNotBlank() }?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        if (guia.recomendaciones.isNotEmpty()) {
+            Text(
+                "Recomendaciones",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            guia.recomendaciones.forEach {
+                Text(
+                    "• $it",
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
+        }
+
+        DatoFila("Fuente", guia.fuenteUrl)
     }
 }

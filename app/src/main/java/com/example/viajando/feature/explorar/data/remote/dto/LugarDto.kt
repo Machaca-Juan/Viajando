@@ -1,6 +1,7 @@
 package com.example.viajando.feature.explorar.data.remote.dto
 
 import com.example.viajando.BuildConfig
+import com.example.viajando.feature.cuentas.data.remote.dto.GuiaAtractivoDto
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import com.example.viajando.feature.explorar.model.Lugar
 import com.example.viajando.feature.explorar.model.TipoLugar
@@ -34,6 +35,9 @@ data class LugarDto(
     val totalResenas: Int?,
     val provincia: String? = null,
     val distrito: String? = null,
+    val fechaInicio: String? = null,
+    val fechaFin: String? = null,
+    val guia: GuiaAtractivoDto? = null,
 )
 
 /** Devuelve null si el lugar no es público o le faltan datos esenciales. */
@@ -64,5 +68,8 @@ fun LugarDto.aLugar(): Lugar? {
         totalResenas = totalResenas ?: 0,
         provincia = provincia,
         distrito = distrito,
+        fechaInicio = fechaInicio,
+        fechaFin = fechaFin,
+        guia = guia,
     )
 }
