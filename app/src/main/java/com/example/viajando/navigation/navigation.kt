@@ -65,6 +65,7 @@ import com.example.viajando.ui.components.ViajandoBackButton
 import com.example.viajando.ui.components.ViajandoPageTitle
 import com.example.viajando.ui.theme.ViajandoEspacios
 import androidx.compose.foundation.layout.Column
+import com.example.viajando.feature.explorar.ui.ListaGrupo
 
 private const val LOGIN_DESDE_VIAJE = "viaje/login"
 private const val ADMIN_USUARIOS = "cuentas/usuarios"
@@ -304,7 +305,8 @@ fun AppNavHost() {
     }
 
     fun abrirDetalleLugar(lugarId: Long) {
-        if (navController.currentDestination?.route == "explorar") {
+        val ruta = navController.currentDestination?.route
+        if (ruta == "explorar" || ruta == EXPLORAR_GRUPOS) {
             navController.navigate("explorar/lugar/$lugarId") {
                 launchSingleTop = true
             }
@@ -369,7 +371,9 @@ fun AppNavHost() {
             }
 
             composable(EXPLORAR_GRUPOS) {
-                ExplorarGruposScreen(onVolver = { navController.popBackStack() })
+                ExplorarGruposScreen(onVolver = { navController.popBackStack() }) { grupo ->
+                    ListaGrupo(grupo, onAbrirLugar = { abrirDetalleLugar(it) })
+                }
             }
 
             composable(
