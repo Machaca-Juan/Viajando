@@ -212,6 +212,7 @@ internal fun MapaItinerario(
                         modifier = Modifier.matchParentSize(),
                         tramos = tramos,
                         controles = controles,
+                        tituloMapa = "Mapa del recorrido",
                     )
                 }
             }

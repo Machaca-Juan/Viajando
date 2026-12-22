@@ -1,6 +1,5 @@
 package com.example.viajando.ui.components
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -8,8 +7,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -26,7 +25,6 @@ import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.Polyline
-import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberUpdatedMarkerState
 import kotlin.math.PI
 import kotlin.math.atan
@@ -62,13 +60,9 @@ fun MapaLugares(
     miUbicacion: LatLng? = null,
     tramos: List<TramoMapa> = emptyList(),
     controles: MapUiSettings = MapUiSettings(),
+    tituloMapa: String = "Mapa",
 ) {
-    val camara = rememberCameraPositionState {
-        position = CameraPosition.fromLatLngZoom(PUNO, 13f)
-    }
-    var cargado by remember { mutableStateOf(false) }
-    var tamanoMapa by remember { mutableStateOf(IntSize.Zero) }
-    val densidad = LocalDensity.current.density
+    val posicionInicial = remember { CameraPosition.fromLatLngZoom(PUNO, 13f) }
     val puntosVisibles = remember(marcadores) {
         marcadores.filter { esPuntoVisibleEnGoogleMaps(it.latitud, it.longitud) }
     }
@@ -76,21 +70,26 @@ fun MapaLugares(
         puntosVisibles.map { LatLng(it.latitud, it.longitud) } + tramos.flatMap { it.puntos }
     }
 
-    LaunchedEffect(puntosEncuadre, cargado, tamanoMapa, densidad, miUbicacion) {
-        if (!cargado || minOf(tamanoMapa.width, tamanoMapa.height) <= 0) return@LaunchedEffect
-        val posicion = when {
-            miUbicacion != null -> CameraPosition.fromLatLngZoom(miUbicacion, 15f)
-            puntosEncuadre.isEmpty() -> return@LaunchedEffect
-            else -> posicionParaPuntos(puntosEncuadre, tamanoMapa, densidad)
-        }
-        camara.move(CameraUpdateFactory.newCameraPosition(posicion))
-    }
+    var encuadreAplicado by rememberSaveable(puntosEncuadre, miUbicacion) { mutableStateOf(false) }
 
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+    MapaExpandible(tituloMapa, posicionInicial, modifier) { camara, ampliado, alternar ->
+        var cargado by remember { mutableStateOf(false) }
+        var tamanoMapa by remember { mutableStateOf(IntSize.Zero) }
+        val densidad = LocalDensity.current.density
+        LaunchedEffect(puntosEncuadre, cargado, tamanoMapa, densidad, miUbicacion) {
+            if (encuadreAplicado || !cargado || minOf(tamanoMapa.width, tamanoMapa.height) <= 0) return@LaunchedEffect
+            val posicion = when {
+                miUbicacion != null -> CameraPosition.fromLatLngZoom(miUbicacion, 15f)
+                puntosEncuadre.isEmpty() -> return@LaunchedEffect
+                else -> posicionParaPuntos(puntosEncuadre, tamanoMapa, densidad)
+            }
+            camara.move(CameraUpdateFactory.newCameraPosition(posicion))
+            encuadreAplicado = true
+        }
         GoogleMap(
             modifier = Modifier.fillMaxSize().onSizeChanged { tamanoMapa = it },
             cameraPositionState = camara,
-            uiSettings = controles,
+            uiSettings = if (ampliado) ControlesMapaAmpliado else controles,
             onMapLoaded = { cargado = true },
         ) {
             tramos.forEach { tramo ->
@@ -115,6 +114,7 @@ fun MapaLugares(
                         title = m.numeroParada?.let { "$it. ${m.nombre}" } ?: m.nombre,
                         icon = icono,
                         onClick = {
+                            if (ampliado) alternar()
                             onMarcadorClick(m.lugarId)
                             true
                         },
@@ -131,6 +131,14 @@ fun MapaLugares(
         }
     }
 }
+
+internal val ControlesMapaAmpliado = MapUiSettings(
+    mapToolbarEnabled = false,
+    myLocationButtonEnabled = false,
+    rotationGesturesEnabled = false,
+    tiltGesturesEnabled = false,
+    zoomControlsEnabled = true,
+)
 
 private fun posicionParaPuntos(
     puntos: List<LatLng>,
