@@ -82,7 +82,7 @@ import org.maplibre.android.maps.MapView
 private const val ESTILO_MAPA = "https://tiles.openfreemap.org/styles/liberty"
 private const val PRECISION_PIN_METROS = 50f
 private val centroPuno = CoordenadasNegocio(-15.8402, -70.0219)
-private val permisosUbicacion = arrayOf(
+internal val permisosUbicacion = arrayOf(
     Manifest.permission.ACCESS_FINE_LOCATION,
     Manifest.permission.ACCESS_COARSE_LOCATION,
 )
@@ -360,11 +360,11 @@ private fun rememberVistaMapa(configurar: (MapView) -> Unit): MapView {
     return vista
 }
 
-private fun Context.tienePermiso(permiso: String): Boolean =
+internal fun Context.tienePermiso(permiso: String): Boolean =
     ContextCompat.checkSelfPermission(this, permiso) == PackageManager.PERMISSION_GRANTED
 
 @SuppressLint("MissingPermission")
-private suspend fun obtenerUbicacionActual(context: Context): Location? {
+internal suspend fun obtenerUbicacionActual(context: Context): Location? {
     if (permisosUbicacion.none { context.tienePermiso(it) }) throw SecurityException()
     val sistema = context.getSystemService(LocationManager::class.java) ?: return null
     val puedeUsarGps = context.tienePermiso(Manifest.permission.ACCESS_FINE_LOCATION)
