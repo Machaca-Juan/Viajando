@@ -17,8 +17,8 @@ import androidx.compose.ui.test.performTextReplacement
 import com.example.viajando.feature.cuentas.data.remote.dto.CategoriaResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.BorradorNegocioResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.NegocioRequest
-import com.example.viajando.feature.cuentas.ui.EstadoMisNegocios
-import com.example.viajando.feature.cuentas.ui.NegocioFormulario
+import com.example.viajando.ui.screens.cuentas.negocios.EstadoMisNegocios
+import com.example.viajando.ui.screens.cuentas.negocios.NegocioFormulario
 import com.example.viajando.feature.ubicacion.DistritoUbigeo
 import com.example.viajando.feature.ubicacion.EstadoUbigeos
 import com.example.viajando.feature.ubicacion.ProvinciaUbigeo

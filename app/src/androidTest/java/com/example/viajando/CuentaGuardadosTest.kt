@@ -10,14 +10,14 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import com.example.viajando.feature.cuentas.ui.ContenidoItinerarios
-import com.example.viajando.feature.cuentas.ui.EstadoFavoritos
-import com.example.viajando.feature.cuentas.ui.EstadoItinerariosGuardados
-import com.example.viajando.feature.cuentas.ui.EstadoLogin
-import com.example.viajando.feature.cuentas.ui.EstadoRegistro
-import com.example.viajando.feature.cuentas.ui.FormularioAcceso
-import com.example.viajando.feature.cuentas.ui.ListaFavoritos
-import com.example.viajando.feature.cuentas.ui.RegistroScreen
+import com.example.viajando.ui.screens.cuentas.guardados.ContenidoItinerarios
+import com.example.viajando.ui.screens.cuentas.guardados.EstadoFavoritos
+import com.example.viajando.ui.screens.cuentas.guardados.EstadoItinerariosGuardados
+import com.example.viajando.ui.screens.cuentas.acceso.EstadoLogin
+import com.example.viajando.ui.screens.cuentas.acceso.EstadoRegistro
+import com.example.viajando.ui.screens.cuentas.acceso.FormularioAcceso
+import com.example.viajando.ui.screens.cuentas.guardados.ListaFavoritos
+import com.example.viajando.ui.screens.cuentas.acceso.RegistroScreen
 import com.example.viajando.feature.explorar.model.Lugar
 import com.example.viajando.feature.explorar.model.TipoLugar
 import com.example.viajando.feature.viaje.data.remote.dto.DetalleItinerarioGuardadoDto
@@ -61,6 +61,7 @@ class CuentaGuardadosTest {
     @Test
     fun unItinerarioAnteriorAbreSuAgenda() {
         var detalle by mutableStateOf<DetalleItinerarioGuardadoDto?>(null)
+        var paradaAbierta: Long? = null
         val anterior = ItinerarioGuardadoDto(1, "Paseo por Puno", "2026-12-17", 2, 8000)
         compose.setContent {
             ViajandoTheme {
@@ -74,13 +75,15 @@ class CuentaGuardadosTest {
                     },
                     onVolver = {},
                     hoy = LocalDate.of(2026, 12, 19),
+                    onAbrirLugar = { paradaAbierta = it },
                 )
             }
         }
         compose.onNodeWithText("Anteriores").assertIsDisplayed()
         compose.onNodeWithText("Paseo por Puno").performClick()
         compose.onNodeWithText("Día 2").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("1. Mirador").assertIsDisplayed()
+        compose.onNodeWithText("Mirador").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(3L, paradaAbierta) }
         compose.onNodeWithText("Precio por confirmar").performScrollTo().assertIsDisplayed()
     }
 

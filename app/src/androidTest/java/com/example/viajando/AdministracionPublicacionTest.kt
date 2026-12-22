@@ -16,8 +16,8 @@ import com.example.viajando.feature.cuentas.data.remote.dto.NegocioResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudAdminResponse
 import com.example.viajando.feature.cuentas.model.Rol
 import com.example.viajando.feature.cuentas.model.Usuario
-import com.example.viajando.feature.cuentas.ui.AdministracionUsuariosScreen
-import com.example.viajando.feature.cuentas.ui.EstadoAdministracionUsuarios
+import com.example.viajando.ui.screens.cuentas.administracion.AdministracionUsuariosScreen
+import com.example.viajando.ui.screens.cuentas.administracion.EstadoAdministracionUsuarios
 import com.example.viajando.ui.theme.ViajandoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

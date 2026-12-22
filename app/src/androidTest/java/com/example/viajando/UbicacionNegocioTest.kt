@@ -19,7 +19,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.viajando.feature.cuentas.model.CoordenadasNegocio
-import com.example.viajando.feature.cuentas.ui.UbicacionNegocio
+import com.example.viajando.ui.screens.cuentas.negocios.UbicacionNegocio
 import com.example.viajando.ui.theme.ViajandoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull

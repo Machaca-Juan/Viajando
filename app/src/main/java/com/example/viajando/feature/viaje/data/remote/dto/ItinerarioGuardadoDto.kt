@@ -25,4 +25,16 @@ data class ParadaGuardadaDto(
     val lugarId: Long,
     val nombre: String,
     val costoCentimos: Long?,
+    val latitud: Double? = null,
+    val longitud: Double? = null,
 )
+
+data class GuardarItinerarioRequest(
+    val nombre: String,
+    val fechaInicio: String,
+    val dias: Int,
+    val presupuestoCentimos: Long,
+    val paradas: List<GuardarParadaRequest>,
+)
+
+data class GuardarParadaRequest(val dia: Int, val lugarId: Long)
