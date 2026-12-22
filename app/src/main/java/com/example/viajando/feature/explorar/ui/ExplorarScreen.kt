@@ -84,6 +84,7 @@ fun ExplorarScreen(
     onPlanificarViaje: () -> Unit,
     onAbrirLugar: (Long) -> Unit,
     onAbrirGrupos: () -> Unit,
+    onAbrirMapa: () -> Unit,
     viewModel: ExplorarViewModel = hiltViewModel(),
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
@@ -158,6 +159,15 @@ fun ExplorarScreen(
                         ViajandoBotonTexto(onClick = viewModel::limpiarAvanzados) { Text("Quitar filtros") }
                     }
                 }
+            }
+
+            item {
+                ViajandoButton(
+                    texto = "Ver mapa",
+                    onClick = onAbrirMapa,
+                    icono = Icons.Outlined.Map,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
 
             if (estado.tipo != null && estado.categorias.isNotEmpty()) {

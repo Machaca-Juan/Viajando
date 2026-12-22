@@ -3,6 +3,7 @@ package com.example.viajando.navigation
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import com.example.viajando.feature.explorar.ui.MapaScreen
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.ManageAccounts
@@ -80,6 +81,7 @@ private const val SOLICITUD_NEGOCIO = "cuentas/solicitud-negocio"
 
 private const val DETALLE_LUGAR = "explorar/lugar/{lugarId}"
 private const val EXPLORAR_GRUPOS = "explorar/grupos"
+private const val EXPLORAR_MAPA = "explorar/mapa"
 
 private val pestanasViajero = listOf(
     "explorar" to "Explorar",
@@ -101,7 +103,7 @@ private fun pestanaDeRuta(ruta: String): String = when (ruta) {
     LOGIN_DESDE_VIAJE -> "viaje"
     PROPUESTAS_CUENTA, SOLICITUD_NEGOCIO -> "cuentas"
     PROPUESTAS_NEGOCIO -> CUENTA_NEGOCIO
-    DETALLE_LUGAR, EXPLORAR_GRUPOS -> "explorar"
+    DETALLE_LUGAR, EXPLORAR_GRUPOS, EXPLORAR_MAPA -> "explorar"
     else -> when {
         ruta.startsWith("cuentas/favoritos") || ruta.startsWith("cuentas/itinerarios") -> "cuentas"
         ruta.startsWith("negocio/favoritos") || ruta.startsWith("negocio/itinerarios") -> CUENTA_NEGOCIO
@@ -306,7 +308,7 @@ fun AppNavHost() {
 
     fun abrirDetalleLugar(lugarId: Long) {
         val ruta = navController.currentDestination?.route
-        if (ruta == "explorar" || ruta == EXPLORAR_GRUPOS) {
+        if (ruta == "explorar" || ruta == EXPLORAR_GRUPOS || ruta == EXPLORAR_MAPA) {
             navController.navigate("explorar/lugar/$lugarId") {
                 launchSingleTop = true
             }
@@ -362,11 +364,18 @@ fun AppNavHost() {
                 ExplorarScreen(
                     onPlanificarViaje = { irAPestana("viaje") },
                     onAbrirLugar = { lugarId -> abrirDetalleLugar(lugarId) },
+                    onAbrirMapa = { navController.navigate(EXPLORAR_MAPA) { launchSingleTop = true } },
                     onAbrirGrupos = {
                         if (navController.currentDestination?.route == "explorar") {
                             navController.navigate(EXPLORAR_GRUPOS) { launchSingleTop = true }
                         }
                     },
+                )
+            }
+            composable(EXPLORAR_MAPA) {
+                MapaScreen(
+                    onVolver = { navController.popBackStack() },
+                    onAbrirLugar = { abrirDetalleLugar(it) },
                 )
             }
 
