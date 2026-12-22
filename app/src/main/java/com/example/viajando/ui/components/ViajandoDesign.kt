@@ -80,6 +80,7 @@ fun ViajandoCard(
     contentPadding: PaddingValues = PaddingValues(ViajandoEspacios.contenido),
     tipo: ViajandoCardTipo = ViajandoCardTipo.GENERAL,
     bordePersonalizado: Color? = null,
+    fondoNeutro: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val oscuro = MaterialTheme.colorScheme.background == ViajandoColor.FondoOscuro
@@ -112,11 +113,11 @@ fun ViajandoCard(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(
-            containerColor = fondo,
+            containerColor = if (fondoNeutro) MaterialTheme.colorScheme.surfaceContainerLow else fondo,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         elevation = CardDefaults.cardElevation(
-            defaultElevation = if (tipo == ViajandoCardTipo.GENERAL && !oscuro) 1.dp else 0.dp,
+            defaultElevation = if ((tipo == ViajandoCardTipo.GENERAL || fondoNeutro) && !oscuro) 1.dp else 0.dp,
         ),
         border = BorderStroke(1.dp, bordePersonalizado ?: borde),
     ) {
@@ -289,9 +290,16 @@ fun ViajandoField(
  * o estados de una parada/itinerario. El color se adapta al tema oscuro.
  */
 @Composable
-fun ViajandoStatusChip(texto: String, modifier: Modifier = Modifier) {
+fun ViajandoStatusChip(
+    texto: String,
+    modifier: Modifier = Modifier,
+    acento: ViajandoButtonAcento = ViajandoButtonAcento.PRINCIPAL,
+) {
+    val esquema = MaterialTheme.colorScheme
     val normalized = texto.uppercase()
     val (fondo, frente) = when {
+        acento == ViajandoButtonAcento.ROSA -> esquema.secondaryContainer to esquema.onSecondaryContainer
+        acento == ViajandoButtonAcento.TURQUESA -> esquema.tertiaryContainer to esquema.onTertiaryContainer
         normalized.contains("PUBLIC") || normalized.contains("APROB") || normalized.contains("COMPLET") ->
             MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
         normalized.contains("RECHAZ") || normalized.contains("ERROR") || normalized.contains("CANCEL") ->
@@ -309,5 +317,30 @@ fun ViajandoStatusChip(texto: String, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.labelMedium,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
         )
+    }
+}
+
+@Composable
+internal fun ViajandoEtiquetaDorada(
+    texto: String,
+    icono: ImageVector,
+    modifier: Modifier = Modifier,
+) {
+    val oscuro = MaterialTheme.colorScheme.background == ViajandoColor.FondoOscuro
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(50),
+        color = if (oscuro) ViajandoColor.FondoDoradoNoche else ViajandoColor.DoradoSuave,
+        contentColor = if (oscuro) ViajandoColor.TintaDoradaNoche else ViajandoColor.TintaDorada,
+        border = BorderStroke(1.dp, if (oscuro) ViajandoColor.DoradoNoche else ViajandoColor.Dorado),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icono, contentDescription = null, modifier = Modifier.size(16.dp))
+            Text(texto, style = MaterialTheme.typography.labelMedium)
+        }
     }
 }

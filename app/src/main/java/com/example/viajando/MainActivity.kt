@@ -11,7 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.saveable.rememberSaveable
-import com.example.viajando.navigation.AppNavHost
+import com.example.viajando.ui.navigation.AppNavHost
 import com.example.viajando.ui.components.ViajandoSplashScreen
 import com.example.viajando.ui.theme.ModoApariencia
 import com.example.viajando.ui.theme.PreferenciaApariencia

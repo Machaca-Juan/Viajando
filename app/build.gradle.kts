@@ -86,7 +86,6 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
-    implementation(libs.maplibre)
     implementation(libs.maps.compose)
     implementation(libs.play.services.maps)
     implementation(libs.hilt.android)

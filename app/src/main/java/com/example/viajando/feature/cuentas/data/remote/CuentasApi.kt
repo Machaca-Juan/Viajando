@@ -24,8 +24,14 @@ import com.example.viajando.feature.cuentas.data.remote.dto.RecuperarCuentaRespo
 import com.example.viajando.feature.cuentas.data.remote.dto.PublicacionLugarRequest
 import com.example.viajando.feature.cuentas.data.remote.dto.PublicacionLugarResponse
 import com.example.viajando.feature.explorar.data.remote.dto.LugarDto
+import com.example.viajando.feature.explorar.data.remote.dto.GuardarResenaRequest
+import com.example.viajando.feature.explorar.data.remote.dto.ResenaPropiaDto
+import com.example.viajando.feature.explorar.data.remote.dto.ResenaPublicaDto
 import com.example.viajando.feature.viaje.data.remote.dto.DetalleItinerarioGuardadoDto
+import com.example.viajando.feature.viaje.data.remote.dto.GuardarItinerarioRequest
 import com.example.viajando.feature.viaje.data.remote.dto.ItinerarioGuardadoDto
+import com.example.viajando.feature.viaje.data.remote.dto.SolicitudRecorrido
+import com.example.viajando.feature.viaje.data.remote.dto.TrazoRutaDto
 import retrofit2.http.Query
 import retrofit2.http.PUT
 import okhttp3.OkHttpClient
@@ -107,6 +113,12 @@ interface CuentasApi {
         @Path("id") id: Long,
     ): Response<Unit>
 
+    @POST("itinerarios/recorrido")
+    suspend fun trazarRecorrido(
+        @Header("Authorization") autorizacion: String,
+        @Body solicitud: SolicitudRecorrido,
+    ): Response<List<TrazoRutaDto>>
+
     @GET("itinerarios")
     suspend fun listarItinerarios(
         @Header("Authorization") autorizacion: String,
@@ -119,6 +131,39 @@ interface CuentasApi {
         @Header("Authorization") autorizacion: String,
         @Path("id") id: Long,
     ): Response<DetalleItinerarioGuardadoDto>
+
+    @POST("itinerarios")
+    suspend fun crearItinerario(
+        @Header("Authorization") autorizacion: String,
+        @Body solicitud: GuardarItinerarioRequest,
+    ): Response<DetalleItinerarioGuardadoDto>
+
+    @PUT("itinerarios/{id}")
+    suspend fun actualizarItinerario(
+        @Header("Authorization") autorizacion: String,
+        @Path("id") id: Long,
+        @Body solicitud: GuardarItinerarioRequest,
+    ): Response<DetalleItinerarioGuardadoDto>
+
+    @DELETE("itinerarios/{id}")
+    suspend fun eliminarItinerario(
+        @Header("Authorization") autorizacion: String,
+        @Path("id") id: Long,
+    ): Response<Unit>
+
+    @GET("lugares/{id}/resenas")
+    suspend fun listarResenas(
+        @Path("id") id: Long,
+        @Query("limite") limite: Int,
+        @Query("offset") offset: Int,
+    ): Response<List<ResenaPublicaDto>>
+
+    @PUT("lugares/{id}/mi-resena")
+    suspend fun guardarResena(
+        @Header("Authorization") autorizacion: String,
+        @Path("id") id: Long,
+        @Body solicitud: GuardarResenaRequest,
+    ): Response<ResenaPropiaDto>
 
     @GET("categorias")
     suspend fun listarCategorias(@Query("grupo") grupo: String): Response<List<CategoriaResponse>>

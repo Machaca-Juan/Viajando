@@ -9,8 +9,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import com.example.viajando.feature.explorar.model.TipoLugar
-import com.example.viajando.feature.explorar.ui.FiltrosAvanzados
-import com.example.viajando.feature.explorar.ui.FiltrosAvanzadosDialog
+import com.example.viajando.ui.screens.explorar.filtros.FiltrosAvanzados
+import com.example.viajando.ui.screens.explorar.filtros.FiltrosAvanzadosDialog
 import com.example.viajando.feature.ubicacion.DistritoUbigeo
 import com.example.viajando.feature.ubicacion.EstadoUbigeos
 import com.example.viajando.feature.ubicacion.ProvinciaUbigeo

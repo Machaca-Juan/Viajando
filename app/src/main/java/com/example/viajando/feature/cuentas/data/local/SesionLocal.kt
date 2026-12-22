@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.viajando.feature.cuentas.model.Usuario
+import com.google.gson.Gson
 import kotlinx.coroutines.flow.first
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -17,17 +19,48 @@ import javax.crypto.spec.GCMParameterSpec
 
 private val Context.sesionDataStore by preferencesDataStore(name = "sesion")
 
+internal data class SesionGuardada(val usuarioId: Long, val token: String, val perfil: Usuario?)
+
 class SesionLocal(context: Context) {
 
     private val almacen = context.applicationContext.sesionDataStore
     private val claveUsuario = longPreferencesKey("usuario_activo_id")
     private val claveTokenCifrado = stringPreferencesKey("token_cifrado")
+    private val clavePerfilCifrado = stringPreferencesKey("perfil_cifrado")
+    private val claveVencimiento = longPreferencesKey("sesion_vence_en")
 
-    suspend fun guardar(usuarioId: Long, token: String) {
+    suspend fun guardar(usuario: Usuario, token: String, vigenciaSegundos: Long) {
         val tokenCifrado = cifrar(token)
+        val perfilCifrado = cifrar(Gson().toJson(usuario))
         almacen.edit { preferencias ->
-            preferencias[claveUsuario] = usuarioId
+            preferencias[claveUsuario] = usuario.id
             preferencias[claveTokenCifrado] = tokenCifrado
+            preferencias[clavePerfilCifrado] = perfilCifrado
+            preferencias[claveVencimiento] = System.currentTimeMillis() + vigenciaSegundos.coerceIn(0, 604800) * 1000
+        }
+    }
+
+    internal suspend fun leerSesion(): SesionGuardada? {
+        val preferencias = almacen.data.first()
+        val usuarioId = preferencias[claveUsuario] ?: return null
+        val tokenCifrado = preferencias[claveTokenCifrado] ?: return null
+        val token = try {
+            descifrar(tokenCifrado)
+        } catch (_: Exception) {
+            borrar()
+            return null
+        }
+        val vencimiento = preferencias[claveVencimiento]
+        val perfil = preferencias[clavePerfilCifrado]?.takeIf { vencimiento == null || vencimiento > System.currentTimeMillis() }?.let { dato ->
+            runCatching { Gson().fromJson(descifrar(dato), Usuario::class.java) }.getOrNull()
+        }?.takeIf { it.id == usuarioId }
+        return SesionGuardada(usuarioId, token, perfil)
+    }
+
+    internal suspend fun guardarPerfil(usuario: Usuario) {
+        val perfilCifrado = cifrar(Gson().toJson(usuario))
+        almacen.edit { preferencias ->
+            if (preferencias[claveUsuario] == usuario.id) preferencias[clavePerfilCifrado] = perfilCifrado
         }
     }
 
@@ -49,6 +82,8 @@ class SesionLocal(context: Context) {
         almacen.edit { preferencias ->
             preferencias.remove(claveUsuario)
             preferencias.remove(claveTokenCifrado)
+            preferencias.remove(clavePerfilCifrado)
+            preferencias.remove(claveVencimiento)
         }
     }
 

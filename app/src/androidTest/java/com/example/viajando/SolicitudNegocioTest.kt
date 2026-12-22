@@ -15,10 +15,10 @@ import androidx.compose.ui.test.performTextReplacement
 import com.example.viajando.feature.cuentas.data.remote.dto.SolicitudResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.CategoriaResponse
 import com.example.viajando.feature.cuentas.data.remote.dto.DatosSolicitudNegocio
-import com.example.viajando.feature.cuentas.ui.EstadoLogin
-import com.example.viajando.feature.cuentas.ui.EstadoSolicitudResponsable
-import com.example.viajando.feature.cuentas.ui.FormularioAcceso
-import com.example.viajando.feature.cuentas.ui.SolicitudNegocioScreen
+import com.example.viajando.ui.screens.cuentas.acceso.EstadoLogin
+import com.example.viajando.ui.screens.cuentas.negocios.EstadoSolicitudResponsable
+import com.example.viajando.ui.screens.cuentas.acceso.FormularioAcceso
+import com.example.viajando.ui.screens.cuentas.negocios.SolicitudNegocioScreen
 import com.example.viajando.feature.ubicacion.DistritoUbigeo
 import com.example.viajando.feature.ubicacion.EstadoUbigeos
 import com.example.viajando.feature.ubicacion.ProvinciaUbigeo
