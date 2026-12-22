@@ -64,10 +64,13 @@ class UbicacionNegocioTest {
             compose.onAllNodes(hasContentDescription("Pin del negocio")).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Confirmar pin").assertIsNotEnabled()
+        compose.onNodeWithText("Ampliar mapa").performClick()
+        compose.onNodeWithText("Reducir mapa").assertIsDisplayed()
         moverPin()
         compose.waitUntil(5_000) {
             compose.onAllNodes(hasText("Confirmar pin") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithText("Reducir mapa").performClick()
         compose.onNodeWithText("Confirmar pin").performClick()
         compose.onNodeWithText("Ubicación seleccionada.").assertIsDisplayed()
         var guardado: CoordenadasNegocio? = null

@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,6 +27,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.example.viajando.feature.explorar.model.Lugar
+import com.example.viajando.ui.components.ControlesMapaAmpliado
+import com.example.viajando.ui.components.MapaExpandible
 import com.example.viajando.ui.components.ViajandoButton
 import com.example.viajando.ui.components.ViajandoButtonAcento
 import com.example.viajando.ui.components.ViajandoButtonEstilo
@@ -37,7 +40,6 @@ import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.Marker
-import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberUpdatedMarkerState
 import kotlinx.coroutines.delay
 
@@ -72,11 +74,7 @@ internal fun UbicacionLugar(lugar: Lugar) {
 private fun VistaUbicacionLugar(lugar: Lugar) {
     val uriHandler = LocalUriHandler.current
     val punto = remember(lugar.latitud, lugar.longitud) { LatLng(lugar.latitud, lugar.longitud) }
-    val camara = rememberCameraPositionState {
-        position = CameraPosition.fromLatLngZoom(punto, 15f)
-    }
-    var listo by remember(punto) { mutableStateOf(false) }
-    var agotoEspera by remember(punto) { mutableStateOf(false) }
+    val posicionInicial = remember(punto) { CameraPosition.fromLatLngZoom(punto, 15f) }
     var errorEnlace by remember(punto) { mutableStateOf(false) }
     val controles = remember {
         MapUiSettings(
@@ -91,34 +89,46 @@ private fun VistaUbicacionLugar(lugar: Lugar) {
         )
     }
 
-    LaunchedEffect(punto) {
-        delay(20_000)
-        if (!listo) agotoEspera = true
-    }
-    Box(
-        modifier = Modifier.fillMaxWidth().height(232.dp).clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
-        contentAlignment = Alignment.Center,
-    ) {
-        GoogleMap(
-            modifier = Modifier.fillMaxSize(),
-            cameraPositionState = camara,
-            uiSettings = controles,
-            onMapLoaded = { listo = true },
-        ) {
-            Marker(
-                state = rememberUpdatedMarkerState(position = punto),
-                title = lugar.nombre,
-            )
-        }
-        if (!listo) {
-            if (agotoEspera) {
-                Text(
-                    "No se pudo cargar la vista previa. Puedes abrir la ubicación en Google Maps.",
-                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant).padding(16.dp),
-                )
-            } else {
-                CircularProgressIndicator()
+    key(punto) {
+        MapaExpandible(
+            titulo = lugar.nombre,
+            posicionInicial = posicionInicial,
+            modifier = Modifier.fillMaxWidth().height(232.dp).clip(MaterialTheme.shapes.medium),
+        ) { camara, ampliado, alternar ->
+            var listo by remember { mutableStateOf(false) }
+            var agotoEspera by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                delay(20_000)
+                if (!listo) agotoEspera = true
+            }
+            Box(
+                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                GoogleMap(
+                    modifier = Modifier.fillMaxSize(),
+                    cameraPositionState = camara,
+                    uiSettings = if (ampliado) ControlesMapaAmpliado else controles,
+                    onMapClick = { if (!ampliado) alternar() },
+                    onMapLoaded = { listo = true },
+                ) {
+                    Marker(
+                        state = rememberUpdatedMarkerState(position = punto),
+                        title = lugar.nombre,
+                        onClick = {
+                            if (!ampliado) alternar()
+                            !ampliado
+                        },
+                    )
+                }
+                if (!listo && agotoEspera) {
+                    Text(
+                        "No se pudo cargar el mapa. Puedes abrir la ubicación en Google Maps.",
+                        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(16.dp),
+                    )
+                } else if (!listo) {
+                    CircularProgressIndicator()
+                }
             }
         }
     }

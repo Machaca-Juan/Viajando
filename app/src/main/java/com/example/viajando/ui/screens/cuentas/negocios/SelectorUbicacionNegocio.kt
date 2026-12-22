@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,6 +53,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.example.viajando.feature.cuentas.model.CoordenadasNegocio
+import com.example.viajando.ui.components.BotonTamanoMapa
 import com.example.viajando.ui.components.ViajandoBotonTexto
 import com.example.viajando.ui.components.ViajandoButton
 import com.example.viajando.ui.components.esPuntoVisibleEnGoogleMaps
@@ -88,12 +90,21 @@ internal fun SelectorUbicacionNegocio(
     onCerrar: () -> Unit,
     onConfirmar: (CoordenadasNegocio) -> Unit,
 ) {
+    var mapaAmpliado by rememberSaveable { mutableStateOf(false) }
     Dialog(
-        onDismissRequest = onCerrar,
+        onDismissRequest = { if (mapaAmpliado) mapaAmpliado = false else onCerrar() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(modifier = Modifier.fillMaxSize()) {
-            ContenidoSelectorUbicacion(puntoInicial, usarUbicacionAlAbrir, entidad, onCerrar, onConfirmar)
+            ContenidoSelectorUbicacion(
+                puntoInicial = puntoInicial,
+                usarUbicacionAlAbrir = usarUbicacionAlAbrir,
+                entidad = entidad,
+                mapaAmpliado = mapaAmpliado,
+                onAlternarMapa = { mapaAmpliado = !mapaAmpliado },
+                onCerrar = onCerrar,
+                onConfirmar = onConfirmar,
+            )
         }
     }
 }
@@ -103,6 +114,8 @@ private fun ContenidoSelectorUbicacion(
     puntoInicial: CoordenadasNegocio?,
     usarUbicacionAlAbrir: Boolean,
     entidad: String,
+    mapaAmpliado: Boolean,
+    onAlternarMapa: () -> Unit,
     onCerrar: () -> Unit,
     onConfirmar: (CoordenadasNegocio) -> Unit,
 ) {
@@ -122,12 +135,13 @@ private fun ContenidoSelectorUbicacion(
     var avisoUbicacion by rememberSaveable { mutableStateOf<String?>(null) }
     var estadoMapa by remember { mutableStateOf(EstadoMapa.CARGANDO) }
     var reintentos by remember { mutableIntStateOf(0) }
-    val controlesMapa = remember {
+    val controlesMapa = remember(mapaAmpliado) {
         MapUiSettings(
             mapToolbarEnabled = false,
             myLocationButtonEnabled = false,
             rotationGesturesEnabled = false,
             tiltGesturesEnabled = false,
+            zoomControlsEnabled = mapaAmpliado,
         )
     }
 
@@ -198,11 +212,28 @@ private fun ContenidoSelectorUbicacion(
         modifier = Modifier.fillMaxSize().padding(ViajandoEspacios.pantalla),
         verticalArrangement = Arrangement.spacedBy(ViajandoEspacios.pequeno),
     ) {
-        Text("Ubicación del $entidad", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "Toca un punto o mueve el mapa hasta alinear el pin con la ubicación exacta.",
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Ubicación del $entidad",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            if (mapaAmpliado) {
+                IconButton(onClick = ::usarMiUbicacion, enabled = !esperandoUbicacion) {
+                    if (esperandoUbicacion) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Outlined.MyLocation, contentDescription = "Usar mi ubicación")
+                    }
+                }
+            }
+        }
+        if (!mapaAmpliado) {
+            Text(
+                "Toca un punto o mueve el mapa hasta alinear el pin con la ubicación exacta.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         Box(
             modifier = Modifier.weight(1f).fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surfaceVariant),
@@ -246,16 +277,23 @@ private fun ContenidoSelectorUbicacion(
                 }
                 EstadoMapa.LISTO -> PinCentrado(entidad)
             }
+            BotonTamanoMapa(
+                ampliado = mapaAmpliado,
+                onClick = onAlternarMapa,
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+            )
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ViajandoBotonTexto(onClick = { usarMiUbicacion() }, enabled = !esperandoUbicacion) {
-                Icon(Icons.Outlined.MyLocation, contentDescription = null)
-                Text(
-                    if (esperandoUbicacion) "Buscando ubicación…" else "Usar mi ubicación",
-                    modifier = Modifier.padding(start = ViajandoEspacios.pequeno),
-                )
+        if (!mapaAmpliado) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ViajandoBotonTexto(onClick = ::usarMiUbicacion, enabled = !esperandoUbicacion) {
+                    Icon(Icons.Outlined.MyLocation, contentDescription = null)
+                    Text(
+                        if (esperandoUbicacion) "Buscando ubicación…" else "Usar mi ubicación",
+                        modifier = Modifier.padding(start = ViajandoEspacios.pequeno),
+                    )
+                }
+                if (esperandoUbicacion) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
             }
-            if (esperandoUbicacion) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
         }
         avisoUbicacion?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         ViajandoButton(
@@ -267,7 +305,9 @@ private fun ContenidoSelectorUbicacion(
             enabled = estadoMapa == EstadoMapa.LISTO && eligioPunto && !camara.isMoving && !esperandoUbicacion,
             modifier = Modifier.fillMaxWidth(),
         )
-        ViajandoBotonTexto(onClick = onCerrar, modifier = Modifier.fillMaxWidth()) { Text("Cancelar") }
+        if (!mapaAmpliado) {
+            ViajandoBotonTexto(onClick = onCerrar, modifier = Modifier.fillMaxWidth()) { Text("Cancelar") }
+        }
     }
 }
 
